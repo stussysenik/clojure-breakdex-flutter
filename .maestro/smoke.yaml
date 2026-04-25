@@ -1,0 +1,14 @@
+appId: com.example.cljdClojuredart
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+- assertVisible: "Add Move"
+- takeScreenshot: "maestro-arsenal"
+- tapOn:
+    point: "30%,93%"
+- assertVisible: "Easy"
+- tapOn:
+    point: "90%,93%"
+- takeScreenshot: "maestro-settings"

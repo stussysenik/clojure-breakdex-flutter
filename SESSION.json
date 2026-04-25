@@ -152,5 +152,19 @@
     "tool": "exec_command",
     "rationale": "Commit the repo baseline, create the private GitHub repository, and push main so future CLJD migration work has a real remote history.",
     "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T03:15:24+02:00",
+    "intent": "realign flutter shell with source design system",
+    "tool": "apply_patch",
+    "rationale": "Port source-aligned theme primitives, settings layout, nav treatment, font assets, and smoke automation so the CLJD shell tracks the real Breakdex Flutter look more closely.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T03:15:24+02:00",
+    "intent": "verify design parity pass",
+    "tool": "exec_command",
+    "rationale": "Run analyze, widget tests, repro.sh, FlowDeck simulator launch, and Maestro smoke automation after the parity-focused UI changes.",
+    "result_code": 0
   }
 ]

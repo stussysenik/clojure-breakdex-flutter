@@ -35,3 +35,6 @@
 - Created and validated the `cljd-runtime-migration` OpenSpec change with proposal, design, specs, and tasks for the first real CLJD ownership milestone.
 - Added repo-facing README structure with a TOC and explicit project intentions.
 - Created the private GitHub repository `stussysenik/clojure-breakdex-flutter`, committed the current baseline, and pushed `main`.
+- Realigned the shell with the source Breakdex Flutter design system by porting panel surfaces, layered nav styling, expanded font and accent presets, and a closer settings layout.
+- Imported the verified Inter font assets from the source Breakdex Flutter app and wired them into the local Flutter theme for real typography parity.
+- Added a Maestro smoke flow, validated the iOS simulator runtime through FlowDeck, and re-verified the app with `flutter analyze`, `flutter test`, and `./repro.sh`.

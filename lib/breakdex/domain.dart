@@ -8,9 +8,22 @@ enum ThemeSetting { system, dark, light }
 
 enum ViewingMode { standard, monoOutline }
 
-enum AppFontFamily { inter, system, spaceMono }
+enum AppFontFamily { inter, outfit, poppins, spaceMono, jetBrainsMono, system }
 
-enum AccentPreset { blue, emerald, coral, gold }
+enum AccentPreset {
+  blue,
+  violet,
+  purple,
+  coral,
+  amber,
+  emerald,
+  teal,
+  sky,
+  magenta,
+  pink,
+  gold,
+  neutral,
+}
 
 class AppearancePreferences {
   const AppearancePreferences({
@@ -523,6 +536,9 @@ String viewingModeLabel(ViewingMode mode) {
 String fontFamilyLabel(AppFontFamily family) {
   return switch (family) {
     AppFontFamily.inter => 'Inter',
+    AppFontFamily.outfit => 'Outfit',
+    AppFontFamily.poppins => 'Poppins',
+    AppFontFamily.jetBrainsMono => 'JetBrains Mono',
     AppFontFamily.system => 'System',
     AppFontFamily.spaceMono => 'Space Mono',
   };
@@ -530,10 +546,18 @@ String fontFamilyLabel(AppFontFamily family) {
 
 String accentPresetLabel(AccentPreset preset) {
   return switch (preset) {
-    AccentPreset.blue => 'Cobalt',
-    AccentPreset.emerald => 'Emerald',
-    AccentPreset.coral => 'Coral',
+    AccentPreset.blue => 'Blue',
+    AccentPreset.violet => 'Violet',
+    AccentPreset.purple => 'Purple',
+    AccentPreset.coral => 'Red',
+    AccentPreset.amber => 'Amber',
+    AccentPreset.emerald => 'Green',
+    AccentPreset.teal => 'Teal',
+    AccentPreset.sky => 'Sky',
+    AccentPreset.magenta => 'Magenta',
+    AccentPreset.pink => 'Pink',
     AccentPreset.gold => 'Gold',
+    AccentPreset.neutral => 'Neutral',
   };
 }
 

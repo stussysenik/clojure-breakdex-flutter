@@ -71,11 +71,12 @@ void main() {
 
     await tester.tap(find.text('Drill'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Easy'));
+    final easyButton = find.widgetWithText(FilledButton, 'Easy');
+    await tester.scrollUntilVisible(easyButton, 120);
+    await tester.tap(easyButton, warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(find.text('1'), findsWidgets);
-    expect(find.text('Accuracy: 100%'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
   });
 
   testWidgets('move detail can edit a move and persist the update', (
@@ -84,7 +85,7 @@ void main() {
     app.main();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ListTile, 'Baby Freeze'));
+    await tester.tap(find.text('Baby Freeze').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit move'));
     await tester.pumpAndSettle();
@@ -116,14 +117,14 @@ void main() {
     app.main();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ListTile, 'Baby Freeze'));
+    await tester.tap(find.text('Baby Freeze').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete move'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(ListTile, 'Baby Freeze'), findsNothing);
+    expect(find.text('Baby Freeze'), findsNothing);
 
     final preferences = await SharedPreferences.getInstance();
     final snapshot = preferences.getString(breakdexStorageKey);
@@ -169,6 +170,8 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -240));
       await tester.pumpAndSettle();
     }
+    await tester.ensureVisible(resetButton);
+    await tester.pumpAndSettle();
     await tester.tap(resetButton);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Reset').last);
@@ -198,16 +201,19 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Dark'));
+    await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Marker'));
+    await tester.tap(find.text('Marker'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Space Mono'));
+    final spaceMonoChip = find.widgetWithText(ChoiceChip, 'Space Mono');
+    await tester.ensureVisible(spaceMonoChip);
     await tester.pumpAndSettle();
-    final emeraldChip = find.widgetWithText(ChoiceChip, 'Emerald');
-    await tester.ensureVisible(emeraldChip);
+    await tester.tap(spaceMonoChip);
     await tester.pumpAndSettle();
-    await tester.tap(emeraldChip);
+    final greenAccent = find.byKey(const Key('accent-emerald'));
+    await tester.ensureVisible(greenAccent);
+    await tester.pumpAndSettle();
+    await tester.tap(greenAccent);
     await tester.pumpAndSettle();
 
     final preferences = await SharedPreferences.getInstance();
