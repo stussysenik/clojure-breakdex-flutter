@@ -33,3 +33,5 @@
 - Re-verified the CLJD bridge slice with `clojure -M:cljd compile`, `./repro.sh`, and `flutter build ios --simulator --no-codesign`.
 - Added `CLJD_MILESTONE.md` as the permanent migration contract for the CLJD-first runtime rewrite.
 - Created and validated the `cljd-runtime-migration` OpenSpec change with proposal, design, specs, and tasks for the first real CLJD ownership milestone.
+- Added repo-facing README structure with a TOC and explicit project intentions.
+- Created the private GitHub repository `stussysenik/clojure-breakdex-flutter`, committed the current baseline, and pushed `main`.

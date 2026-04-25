@@ -145,5 +145,12 @@
     "tool": "exec_command",
     "rationale": "Verify the new OpenSpec change is complete and valid before implementation starts.",
     "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T03:20:00+02:00",
+    "intent": "create private remote baseline",
+    "tool": "exec_command",
+    "rationale": "Commit the repo baseline, create the private GitHub repository, and push main so future CLJD migration work has a real remote history.",
+    "result_code": 0
   }
 ]
