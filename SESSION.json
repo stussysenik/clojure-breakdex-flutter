@@ -1,0 +1,149 @@
+[
+  {
+    "timestamp": "2026-04-25T00:00:00+02:00",
+    "intent": "verify workspace",
+    "tool": "exec_command",
+    "rationale": "Confirm the repo contents before making assumptions.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T00:00:00+02:00",
+    "intent": "inspect source app",
+    "tool": "exec_command",
+    "rationale": "Find the existing Breakdex Flutter implementation to port.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T00:00:00+02:00",
+    "intent": "promote clojuredart project",
+    "tool": "exec_command",
+    "rationale": "Reuse the existing standalone ClojureDart subtree as the base app.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T00:00:00+02:00",
+    "intent": "patch validation and docs",
+    "tool": "apply_patch",
+    "rationale": "Fix the broken test, reduce analyzer noise, and add project documentation.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:14:38+02:00",
+    "intent": "initialize openspec change",
+    "tool": "exec_command",
+    "rationale": "Create a tracked spec-driven plan for the iOS completion work before editing runtime code.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:14:38+02:00",
+    "intent": "replace placeholder runtime",
+    "tool": "apply_patch",
+    "rationale": "Install a native Dart Breakdex shell with immutable state, reducers, selectors, and product screens.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:14:38+02:00",
+    "intent": "verify native app",
+    "tool": "exec_command",
+    "rationale": "Run analyze, tests, repro.sh, and an iOS simulator build to prove the final app works.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:30:00+02:00",
+    "intent": "spec local persistence",
+    "tool": "apply_patch",
+    "rationale": "Create OpenSpec proposal, design, spec, and tasks for on-device state persistence before implementation.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:30:00+02:00",
+    "intent": "implement local persistence",
+    "tool": "apply_patch",
+    "rationale": "Add app-state codecs, shared preferences storage, hydration, reset flow, and tests while preserving the immutable runtime design.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:30:00+02:00",
+    "intent": "verify persisted runtime",
+    "tool": "exec_command",
+    "rationale": "Run analyze, tests, repro.sh, and an iOS simulator build for the persistence slice.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:40:24+02:00",
+    "intent": "spec move maintenance",
+    "tool": "apply_patch",
+    "rationale": "Create OpenSpec proposal, design, spec, and tasks for editing and deleting saved moves before implementation.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:40:24+02:00",
+    "intent": "implement move maintenance",
+    "tool": "apply_patch",
+    "rationale": "Add pure edit/delete reducers, store intents, detail-screen maintenance actions, and form reuse for saved moves.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T01:40:24+02:00",
+    "intent": "verify move maintenance",
+    "tool": "exec_command",
+    "rationale": "Run analyze, tests, repro.sh, and an iOS simulator build for the move maintenance slice.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T02:20:00+02:00",
+    "intent": "spec appearance system alignment",
+    "tool": "apply_patch",
+    "rationale": "Create OpenSpec proposal, design, spec, and tasks for inheriting the source Breakdex design system before implementation.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T02:20:00+02:00",
+    "intent": "implement appearance system alignment",
+    "tool": "apply_patch",
+    "rationale": "Add immutable appearance preferences, theme tokens, settings controls, and snapshot migration while keeping the runtime store and reducers pure.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T02:20:00+02:00",
+    "intent": "verify appearance system alignment",
+    "tool": "exec_command",
+    "rationale": "Run analyze, tests, and repro.sh for the design-system alignment slice.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T02:35:00+02:00",
+    "intent": "spec cljd shell bridge",
+    "tool": "apply_patch",
+    "rationale": "Create OpenSpec artifacts for restoring the ClojureDart entrypoint and contribution workflow.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T02:35:00+02:00",
+    "intent": "implement cljd shell bridge",
+    "tool": "apply_patch",
+    "rationale": "Repoint the generated CLJD output path, export the generated main again, add a Dart bridge, and replace the placeholder CLJD entrypoint.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T02:45:00+02:00",
+    "intent": "verify cljd shell bridge",
+    "tool": "exec_command",
+    "rationale": "Run CLJD compile, repro.sh, and an iOS simulator build after switching the app back to the generated CLJD entrypoint.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T03:00:00+02:00",
+    "intent": "define cljd migration milestone",
+    "tool": "apply_patch",
+    "rationale": "Create a permanent markdown contract and a new OpenSpec change for the CLJD-first runtime ownership milestone.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-25T03:00:00+02:00",
+    "intent": "validate cljd migration change",
+    "tool": "exec_command",
+    "rationale": "Verify the new OpenSpec change is complete and valid before implementation starts.",
+    "result_code": 0
+  }
+]

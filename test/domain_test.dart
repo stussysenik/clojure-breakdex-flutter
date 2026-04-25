@@ -1,0 +1,99 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:cljd_clojuredart/breakdex/domain.dart';
+
+void main() {
+  test('search selector filters moves by query', () {
+    final state = setQuery(seedState(), 'wind');
+
+    expect(visibleMoves(state).map((move) => move.name), ['Windmill']);
+  });
+
+  test('rating the current move updates session and queue', () {
+    final initial = seedState();
+    final current = currentReviewMove(initial);
+    final updated = rateCurrentMove(initial, ReviewRating.easy);
+
+    expect(current?.name, 'Baby Freeze');
+    expect(updated.reviewSession.easy, 1);
+    expect(dueMoves(updated).any((move) => move.id == current?.id), isFalse);
+  });
+
+  test('editing a move updates its saved details', () {
+    final initial = seedState();
+    final move = initial.moves.firstWhere((entry) => entry.id == 'baby-freeze');
+    final updated = editMove(
+      initial,
+      moveId: move.id,
+      name: 'Chair Freeze',
+      category: 'Freeze',
+      notes: 'Drive the knee into the shelf before lifting.',
+    );
+    final edited = updated.moves.firstWhere((entry) => entry.id == move.id);
+
+    expect(edited.name, 'Chair Freeze');
+    expect(edited.category, 'Freeze');
+    expect(edited.notes, 'Drive the knee into the shelf before lifting.');
+    expect(edited.level, move.level);
+  });
+
+  test('deleting a move removes it from the library and due queue', () {
+    final initial = seedState();
+    final current = currentReviewMove(initial);
+    final updated = deleteMove(initial, current!.id);
+
+    expect(updated.moves.length, initial.moves.length - 1);
+    expect(updated.moves.any((move) => move.id == current.id), isFalse);
+    expect(dueMoves(updated).any((move) => move.id == current.id), isFalse);
+  });
+
+  test('app state encodes and decodes as a stable snapshot', () {
+    final seeded = seedState();
+    final updated = addMove(
+      setAccentPreset(
+        setFontFamily(
+          setViewingMode(
+            setThemeSetting(setQuery(seeded, 'freeze'), ThemeSetting.dark),
+            ViewingMode.monoOutline,
+          ),
+          AppFontFamily.spaceMono,
+        ),
+        AccentPreset.gold,
+      ),
+      name: 'Halo',
+      category: 'Power',
+      notes: 'Keep the shoulders wide.',
+    );
+
+    final decoded = appStateFromEncoded(encodeAppState(updated));
+
+    expect(decoded, isNotNull);
+    expect(decoded?.appearance.themeSetting, ThemeSetting.dark);
+    expect(decoded?.appearance.viewingMode, ViewingMode.monoOutline);
+    expect(decoded?.appearance.fontFamily, AppFontFamily.spaceMono);
+    expect(decoded?.appearance.accentPreset, AccentPreset.gold);
+    expect(decoded?.query, isEmpty);
+    expect(decoded?.moves.first.name, 'Halo');
+    expect(decoded?.reviewSession.total, updated.reviewSession.total);
+  });
+
+  test('legacy dark-mode snapshots migrate into appearance preferences', () {
+    final migrated = appStateFromSnapshot({
+      'moves': appStateToSnapshot(seedState())['moves'],
+      'query': '',
+      'darkMode': true,
+      'reviewSession': const ReviewSession().toJson(),
+    });
+
+    expect(migrated, isNotNull);
+    expect(migrated?.appearance.themeSetting, ThemeSetting.dark);
+    expect(migrated?.appearance.viewingMode, ViewingMode.standard);
+    expect(migrated?.appearance.fontFamily, AppFontFamily.inter);
+    expect(migrated?.appearance.accentPreset, AccentPreset.blue);
+  });
+
+  test('invalid snapshots fall back to null', () {
+    expect(appStateFromEncoded('{"moves":"bad"}'), isNull);
+    expect(appStateFromSnapshot({'moves': []}), isNull);
+  });
+}

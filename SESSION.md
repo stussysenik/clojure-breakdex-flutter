@@ -1,0 +1,35 @@
+# Session
+
+- Verified the target repo was empty.
+- Verified `~/Desktop/breakdex-flutter` exists and already contains a
+  `clojuredart` implementation.
+- Promoted that implementation into this repo as a standalone Flutter project.
+- Replaced the broken default widget test with an entrypoint smoke test.
+- Excluded generated `lib/cljd-out` output from analyzer noise.
+- Added `repro.sh` for repeatable validation.
+- Initialized OpenSpec in this repo and created the `ios-full-version` change.
+- Replaced the placeholder generated entrypoint with a native Dart Breakdex shell.
+- Added immutable move and review state, pure reducers/selectors, and a thin notifier store.
+- Implemented Arsenal, Drill, Flow, Stats, and Settings for the iOS slice.
+- Verified the final app with `./repro.sh` and `flutter build ios --simulator --no-codesign`.
+- Created the `local-persistence` OpenSpec change for the next product slice.
+- Added explicit JSON codecs, a `shared_preferences` persistence adapter, and boot-time hydration for the Dart runtime.
+- Added a Settings reset action that restores seeded local data and persists the reset state.
+- Expanded tests to cover snapshot round-trips, persisted boot, and reset behavior.
+- Re-verified the app with `flutter analyze`, `flutter test`, `./repro.sh`, and `flutter build ios --simulator --no-codesign`.
+- Created the `move-maintenance` OpenSpec change for the next product slice.
+- Added pure edit/delete reducers and store intents so saved moves can be maintained without changing the immutable runtime shape.
+- Reused the move sheet for editing and added confirmed deletion from move detail.
+- Expanded tests to cover persisted move editing and deletion behavior.
+- Re-verified the app with `flutter analyze`, `flutter test`, `./repro.sh`, and `flutter build ios --simulator --no-codesign`.
+- Created the `appearance-system-alignment` OpenSpec change for design-system inheritance.
+- Replaced the single dark-mode boolean with immutable appearance preferences and snapshot migration for older saved state.
+- Added a dedicated Breakdex theme module aligned to the sibling app's palette, spacing, and typography direction.
+- Expanded Settings with persisted theme, viewing, font, and accent controls.
+- Re-verified the app with `flutter analyze`, `flutter test`, and `./repro.sh`.
+- Created the `cljd-shell-bridge` OpenSpec change to restore a real ClojureDart-owned app entrypoint.
+- Pointed CLJD compilation back at `lib/cljd-out/`, switched `lib/main.dart` to the generated CLJD export, and replaced the CLJD placeholder main with a bridge into `BreakdexBootstrap`.
+- Added CLJD compilation to the documented and scripted verification workflow so Clojure contribution stays supported.
+- Re-verified the CLJD bridge slice with `clojure -M:cljd compile`, `./repro.sh`, and `flutter build ios --simulator --no-codesign`.
+- Added `CLJD_MILESTONE.md` as the permanent migration contract for the CLJD-first runtime rewrite.
+- Created and validated the `cljd-runtime-migration` OpenSpec change with proposal, design, specs, and tasks for the first real CLJD ownership milestone.

@@ -1,0 +1,5 @@
+(ns breakdex.main
+  (:require ["package:cljd_clojuredart/breakdex/cljd_bridge.dart" :as bridge]))
+
+(defn main []
+  (bridge/runBreakdexApp))
