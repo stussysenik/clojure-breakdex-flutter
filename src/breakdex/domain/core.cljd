@@ -1,0 +1,436 @@
+(ns breakdex.domain.core
+  (:require ["package:cljd_clojuredart/breakdex/domain.dart" :as d]))
+
+;; ============================================================
+;; SRS Pure Logic — the intellectual business rules
+;; ============================================================
+
+(defn base-focus-for [level]
+  (cond
+    (= level d/MoveLevel.mastery) 0
+    (= level d/MoveLevel.review) 1
+    (= level d/MoveLevel.learning) 2
+    (= level d/MoveLevel.newMove) 3
+    :else 0))
+
+(defn upgrade-level [level]
+  (cond
+    (= level d/MoveLevel.newMove) d/MoveLevel.learning
+    (= level d/MoveLevel.learning) d/MoveLevel.review
+    (= level d/MoveLevel.review) d/MoveLevel.mastery
+    :else d/MoveLevel.mastery))
+
+(defn downgrade-level [level]
+  (cond
+    (= level d/MoveLevel.mastery) d/MoveLevel.review
+    (= level d/MoveLevel.review) d/MoveLevel.learning
+    (= level d/MoveLevel.learning) d/MoveLevel.newMove
+    :else d/MoveLevel.newMove))
+
+(defn clamp [val lo hi]
+  (max lo (min val hi)))
+
+(defn slugify [value]
+  (-> value
+      (.toLowerCase)
+      (.replaceAll (RegExp. "[^a-z0-9]+") "-")
+      (.replaceAll (RegExp. "^-+|-+$") "")))
+
+(defn dart-move-list [moves]
+  (. ^List (vec moves) #/(cast d/MoveEntry)))
+
+(defn dart-string-list [values]
+  (. ^List (vec values) #/(cast String)))
+
+(defn dart-map [m]
+  (Map/fromEntries (. ^List (seq m) #/(cast MapEntry))))
+
+(defn prepend-move [moves move]
+  (dart-move-list (into [move] moves)))
+
+(defn find-move-by-id [moves move-id]
+  (first (filter (fn [move] (= (.-id move) move-id)) moves)))
+
+(defn replace-move-by-id [moves move-id replacement]
+  (dart-move-list
+    (mapv (fn [move] (if (= (.-id move) move-id) replacement move)) moves)))
+
+(defn remove-move-by-id [moves move-id]
+  (dart-move-list
+    (vec (remove (fn [move] (= (.-id move) move-id)) moves))))
+
+(defn sort-moves-by-name [moves]
+  (dart-move-list (vec (sort-by (fn [move] (.-name move)) moves))))
+
+(defn filter-moves-by-query [moves query]
+  (dart-move-list
+    (vec
+      (filter
+        (fn [move]
+          (or (.contains (.toLowerCase (.-name move)) query)
+              (.contains (.toLowerCase (.-category move)) query)
+              (.contains (.toLowerCase (.-notes move)) query)))
+        moves))))
+
+(defn filter-due-moves [moves]
+  (dart-move-list
+    (vec (filter (fn [move] (> (.-focusScore move) 0)) moves))))
+
+(defn sort-due-moves [moves]
+  (dart-move-list
+    (vec
+      (sort
+        (fn [a b]
+          (let [score-compare (.compareTo (.-focusScore b) (.-focusScore a))]
+            (if (not= score-compare 0)
+              score-compare
+              (.compareTo (.-lastTrainedAt a) (.-lastTrainedAt b)))))
+        moves))))
+
+(defn count-moves-by-level [moves]
+  (dart-map
+    (reduce
+      (fn [counts move]
+        (update counts (.-level move) (fnil inc 0)))
+      {d/MoveLevel.newMove 0
+       d/MoveLevel.learning 0
+       d/MoveLevel.review 0
+       d/MoveLevel.mastery 0}
+      moves)))
+
+(defn count-moves-by-category [moves]
+  (let [counts (reduce
+                 (fn [acc move]
+                   (let [key (if (.-isEmpty (.-category move))
+                               "Uncategorized"
+                               (.-category move))]
+                     (update acc key (fnil inc 0))))
+                 {}
+                 moves)]
+    (dart-map
+      (into {}
+            (sort
+              (fn [[ak av] [bk bv]]
+                (if (not= av bv)
+                  (.compareTo bv av)
+                  (.compareTo ak bk)))
+              counts)))))
+
+(defn collect-flow-suggestions [moves]
+  (let [with-hints (keep
+                     (fn [move]
+                       (when (pos? (count (.-comboHints move)))
+                         (str (.-name move) " -> " (first (.-comboHints move)))))
+                     moves)
+        suggestions (vec (take 3 with-hints))]
+    (if (pos? (count suggestions))
+      (dart-string-list suggestions)
+      (dart-string-list (map (fn [move] (.-name move)) (take 3 moves))))))
+
+(defn collect-focus-categories [due-moves]
+  (loop [remaining due-moves
+         seen #{}
+         result []]
+    (if (or (empty? remaining) (= 3 (count result)))
+      (dart-string-list result)
+      (let [move (first remaining)
+            key (if (.-isEmpty (.-category move))
+                  "Uncategorized"
+                  (.-category move))]
+        (if (contains? seen key)
+          (recur (rest remaining) seen result)
+          (recur (rest remaining) (conj seen key) (conj result key)))))))
+
+(defn record-review-session [session rating]
+  (cond
+    (= rating d/ReviewRating.again)
+    (d/ReviewSession.
+      .again (inc (.-again session))
+      .hard (.-hard session)
+      .good (.-good session)
+      .easy (.-easy session))
+    (= rating d/ReviewRating.hard)
+    (d/ReviewSession.
+      .again (.-again session)
+      .hard (inc (.-hard session))
+      .good (.-good session)
+      .easy (.-easy session))
+    (= rating d/ReviewRating.good)
+    (d/ReviewSession.
+      .again (.-again session)
+      .hard (.-hard session)
+      .good (inc (.-good session))
+      .easy (.-easy session))
+    (= rating d/ReviewRating.easy)
+    (d/ReviewSession.
+      .again (.-again session)
+      .hard (.-hard session)
+      .good (.-good session)
+      .easy (inc (.-easy session)))
+    :else session))
+
+(defn apply-manual-level [move level]
+  (. move copyWith
+     .level level
+     .focusScore (base-focus-for level)
+     .lastTrainedAt (. DateTime :now)))
+
+(defn apply-rating [move rating]
+  (let [cur-level (.-level move)
+        cur-focus (.-focusScore move)
+        next-level (cond
+                     (= rating d/ReviewRating.again) (downgrade-level cur-level)
+                     (= rating d/ReviewRating.hard) cur-level
+                     (= rating d/ReviewRating.good) (upgrade-level cur-level)
+                     (= rating d/ReviewRating.easy) d/MoveLevel.mastery
+                     :else cur-level)
+        next-focus (cond
+                     (= rating d/ReviewRating.again) (clamp (+ cur-focus 1) 1 4)
+                     (= rating d/ReviewRating.hard) (if (> cur-focus 1) (- cur-focus 1) 1)
+                     (= rating d/ReviewRating.good) (if (> cur-focus 0) (- cur-focus 1) 0)
+                     (= rating d/ReviewRating.easy) 0
+                     :else cur-focus)]
+    (. move copyWith
+       .level next-level
+       .focusScore next-focus
+       .lastTrainedAt (. DateTime :now))))
+
+;; ============================================================
+;; Pure Reducers — AppState -> AppState
+;; ============================================================
+
+(defn set-theme-setting [state theme-setting]
+  (. state copyWith
+     .appearance (. (.-appearance state) copyWith .themeSetting theme-setting)))
+
+(defn set-viewing-mode [state viewing-mode]
+  (. state copyWith
+     .appearance (. (.-appearance state) copyWith .viewingMode viewing-mode)))
+
+(defn set-font-family [state font-family]
+  (. state copyWith
+     .appearance (. (.-appearance state) copyWith .fontFamily font-family)))
+
+(defn set-accent-preset [state accent-preset]
+  (. state copyWith
+     .appearance (. (.-appearance state) copyWith .accentPreset accent-preset)))
+
+(defn set-query [state query]
+  (. state copyWith .query (. query trimLeft)))
+
+(defn add-move
+  [state name category notes]
+  (let [trimmed (. name trim)]
+    (if (= (. trimmed -length) 0)
+      state
+      (let [now (. DateTime :now)
+            id (str (slugify trimmed) "-" (.-microsecondsSinceEpoch now))
+            move (d/MoveEntry.
+                  .id id
+                  .name trimmed
+                  .category (. category trim)
+                  .notes (. notes trim)
+                  .level d/MoveLevel.newMove
+                  .focusScore 2
+                  .createdAt now
+                  .lastTrainedAt now
+                  .comboHints (dart-string-list []))]
+        (. state copyWith
+           .moves (prepend-move (.-moves state) move)
+           .query "")))))
+
+(defn edit-move
+  [state move-id name category notes]
+  (let [trimmed (. name trim)]
+    (if (= (. trimmed -length) 0)
+      state
+      (let [old-moves (.-moves state)
+            old-move (find-move-by-id old-moves move-id)]
+        (if (nil? old-move)
+          state
+          (let [replacement (. old-move copyWith
+                               .name trimmed
+                               .category (. category trim)
+                               .notes (. notes trim))]
+            (. state copyWith
+               .moves (replace-move-by-id old-moves move-id replacement))))))))
+
+(defn delete-move [state move-id]
+  (let [moves (.-moves state)
+        filtered (remove-move-by-id moves move-id)]
+    (if (= (.-length filtered) (.-length moves))
+      state
+      (. state copyWith .moves filtered))))
+
+(defn update-move-level [state move-id level]
+  (let [moves (.-moves state)
+        old-move (find-move-by-id moves move-id)]
+    (if (nil? old-move)
+      state
+      (let [updated (apply-manual-level old-move level)]
+        (. state copyWith .moves (replace-move-by-id moves move-id updated))))))
+
+(defn rate-current-move [state rating]
+  (let [current (current-review-move state)]
+    (if (nil? current)
+      state
+      (let [rated-move (apply-rating current rating)
+            new-session (record-review-session (.-reviewSession state) rating)]
+        (. state copyWith
+           .reviewSession new-session
+           .moves (replace-move-by-id (.-moves state) (.-id current) rated-move))))))
+
+;; ============================================================
+;; Selectors
+;; ============================================================
+
+(defn visible-moves [state]
+  (let [raw (.trim (.-query state))
+        q (.toLowerCase raw)
+        all-moves (.-moves state)]
+    (if (= (. q -length) 0)
+      (sort-moves-by-name all-moves)
+      (sort-moves-by-name (filter-moves-by-query all-moves q)))))
+
+(defn due-moves [state]
+  (sort-due-moves (filter-due-moves (.-moves state))))
+
+(defn current-review-move [state]
+  (let [due (due-moves state)]
+    (if (= (.-length due) 0)
+      nil
+      (.-first due))))
+
+(defn move-counts-by-level [state]
+  (count-moves-by-level (.-moves state)))
+
+(defn move-counts-by-category [state]
+  (count-moves-by-category (.-moves state)))
+
+(defn flow-suggestions [state]
+  (collect-flow-suggestions (.-moves state)))
+
+(defn focus-categories [state]
+  (collect-focus-categories (due-moves state)))
+
+;; ============================================================
+;; Seed Data
+;; ============================================================
+
+(defn seed-state []
+  (let [now (DateTime. 2026 4 25)
+        minus-days (fn [dt days] (. dt subtract (Duration. .days days)))]
+    (d/AppState.
+     .query ""
+     .appearance d/AppearancePreferences.defaults
+     .reviewSession (d/ReviewSession.)
+     .moves (dart-move-list
+             [(d/MoveEntry.
+               .id "toprock-step-over"
+               .name "Step Over"
+               .category "Toprock"
+               .notes "Keep the chest lifted and land clean on the snare."
+               .level d/MoveLevel.learning
+               .focusScore 2
+               .createdAt (minus-days now 21)
+               .lastTrainedAt (minus-days now 2)
+               .comboHints (dart-string-list ["Six-Step" "CC"]))
+              (d/MoveEntry.
+               .id "six-step"
+               .name "Six-Step"
+               .category "Footwork"
+               .notes "Think in circles, not isolated steps."
+               .level d/MoveLevel.review
+               .focusScore 1
+               .createdAt (minus-days now 30)
+               .lastTrainedAt (minus-days now 1)
+               .comboHints (dart-string-list ["CC" "Baby Freeze"]))
+              (d/MoveEntry.
+               .id "baby-freeze"
+               .name "Baby Freeze"
+               .category "Freeze"
+               .notes "Stack elbow under the hip before lifting both feet."
+               .level d/MoveLevel.newMove
+               .focusScore 3
+               .createdAt (minus-days now 7)
+               .lastTrainedAt (minus-days now 3)
+               .comboHints (dart-string-list ["Chair Freeze"]))
+              (d/MoveEntry.
+               .id "windmill"
+               .name "Windmill"
+               .category "Power"
+               .notes "Drive through shoulders first; legs only finish the motion."
+               .level d/MoveLevel.learning
+               .focusScore 2
+               .createdAt (minus-days now 60)
+               .lastTrainedAt (minus-days now 4)
+               .comboHints (dart-string-list ["Swipe"]))
+              (d/MoveEntry.
+               .id "swipe"
+               .name "Swipe"
+               .category "Power"
+               .notes "Spot the landing and keep hips level through the jump."
+               .level d/MoveLevel.mastery
+               .focusScore 0
+               .createdAt (minus-days now 90)
+               .lastTrainedAt (minus-days now 5)
+               .comboHints (dart-string-list ["Windmill"]))]))))
+
+;; ============================================================
+;; Label Formatters
+;; ============================================================
+
+(defn level-label [level]
+  (cond
+    (= level d/MoveLevel.newMove) "NEW"
+    (= level d/MoveLevel.learning) "LEARNING"
+    (= level d/MoveLevel.review) "REVIEW"
+    (= level d/MoveLevel.mastery) "MASTERY"
+    :else ""))
+
+(defn rating-label [rating]
+  (cond
+    (= rating d/ReviewRating.again) "Again"
+    (= rating d/ReviewRating.hard) "Hard"
+    (= rating d/ReviewRating.good) "Good"
+    (= rating d/ReviewRating.easy) "Easy"
+    :else ""))
+
+(defn theme-setting-label [setting]
+  (cond
+    (= setting d/ThemeSetting.system) "System"
+    (= setting d/ThemeSetting.dark) "Dark"
+    (= setting d/ThemeSetting.light) "Light"
+    :else ""))
+
+(defn viewing-mode-label [mode]
+  (cond
+    (= mode d/ViewingMode.standard) "Blue"
+    (= mode d/ViewingMode.monoOutline) "Marker"
+    :else ""))
+
+(defn font-family-label [family]
+  (cond
+    (= family d/AppFontFamily.inter) "Inter"
+    (= family d/AppFontFamily.outfit) "Outfit"
+    (= family d/AppFontFamily.poppins) "Poppins"
+    (= family d/AppFontFamily.spaceMono) "Space Mono"
+    (= family d/AppFontFamily.jetBrainsMono) "JetBrains Mono"
+    (= family d/AppFontFamily.system) "System"
+    :else ""))
+
+(defn accent-preset-label [preset]
+  (cond
+    (= preset d/AccentPreset.blue) "Blue"
+    (= preset d/AccentPreset.violet) "Violet"
+    (= preset d/AccentPreset.purple) "Purple"
+    (= preset d/AccentPreset.coral) "Red"
+    (= preset d/AccentPreset.amber) "Amber"
+    (= preset d/AccentPreset.emerald) "Green"
+    (= preset d/AccentPreset.teal) "Teal"
+    (= preset d/AccentPreset.sky) "Sky"
+    (= preset d/AccentPreset.magenta) "Magenta"
+    (= preset d/AccentPreset.pink) "Pink"
+    (= preset d/AccentPreset.gold) "Gold"
+    (= preset d/AccentPreset.neutral) "Neutral"
+    :else ""))

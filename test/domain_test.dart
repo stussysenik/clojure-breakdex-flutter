@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cljd_clojuredart/breakdex/domain.dart';
+import 'package:cljd_clojuredart/breakdex/theme.dart';
 
 void main() {
   test('search selector filters moves by query', () {
@@ -24,10 +26,10 @@ void main() {
     final move = initial.moves.firstWhere((entry) => entry.id == 'baby-freeze');
     final updated = editMove(
       initial,
-      moveId: move.id,
-      name: 'Chair Freeze',
-      category: 'Freeze',
-      notes: 'Drive the knee into the shelf before lifting.',
+      move.id,
+      'Chair Freeze',
+      'Freeze',
+      'Drive the knee into the shelf before lifting.',
     );
     final edited = updated.moves.firstWhere((entry) => entry.id == move.id);
 
@@ -60,9 +62,9 @@ void main() {
         ),
         AccentPreset.gold,
       ),
-      name: 'Halo',
-      category: 'Power',
-      notes: 'Keep the shoulders wide.',
+      'Halo',
+      'Power',
+      'Keep the shoulders wide.',
     );
 
     final decoded = appStateFromEncoded(encodeAppState(updated));
@@ -82,7 +84,7 @@ void main() {
       'moves': appStateToSnapshot(seedState())['moves'],
       'query': '',
       'darkMode': true,
-      'reviewSession': const ReviewSession().toJson(),
+      'reviewSession': {'again': 0, 'hard': 0, 'good': 0, 'easy': 0},
     });
 
     expect(migrated, isNotNull);
@@ -95,5 +97,26 @@ void main() {
   test('invalid snapshots fall back to null', () {
     expect(appStateFromEncoded('{"moves":"bad"}'), isNull);
     expect(appStateFromSnapshot({'moves': []}), isNull);
+  });
+
+  test('theme adapter follows CLJD-owned appearance decisions', () {
+    const appearance = AppearancePreferences(
+      themeSetting: ThemeSetting.dark,
+      viewingMode: ViewingMode.monoOutline,
+      fontFamily: AppFontFamily.spaceMono,
+      accentPreset: AccentPreset.gold,
+    );
+
+    final theme = buildBreakdexTheme(
+      brightness: Brightness.dark,
+      appearance: appearance,
+    );
+    final semantic = theme.extension<BreakdexSemanticTheme>();
+
+    expect(themeModeFor(appearance.themeSetting), ThemeMode.dark);
+    expect(theme.colorScheme.primary, BreakdexColors.monoDarkText);
+    expect(theme.textTheme.bodyLarge?.fontFamily, isNotNull);
+    expect(semantic?.isMonoOutline, isTrue);
+    expect(semantic?.stateNew, BreakdexColors.monoDarkText);
   });
 }

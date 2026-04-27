@@ -1,5 +1,8 @@
 (ns breakdex.main
-  (:require ["package:cljd_clojuredart/breakdex/cljd_bridge.dart" :as bridge]))
+  (:require ["package:cljd_clojuredart/breakdex/cljd_bridge.dart" :as bridge]
+             [breakdex.domain.codec]
+             [breakdex.domain.core]
+             [breakdex.theme.core]))
 
 (defn main []
   (bridge/runBreakdexApp))

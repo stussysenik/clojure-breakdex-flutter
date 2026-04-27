@@ -166,5 +166,26 @@
     "tool": "exec_command",
     "rationale": "Run analyze, widget tests, repro.sh, FlowDeck simulator launch, and Maestro smoke automation after the parity-focused UI changes.",
     "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-27T00:07:23+02:00",
+    "intent": "implement cljd runtime migration",
+    "tool": "apply_patch",
+    "rationale": "Move runtime reducers, selectors, snapshot-map codecs, and theme decisions into CLJD-authored modules while thinning handwritten Dart to adapter seams.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-27T00:07:23+02:00",
+    "intent": "verify cljd runtime migration",
+    "tool": "exec_command",
+    "rationale": "Run standalone CLJD compile, full repro.sh validation, and an iOS simulator build after the CLJD ownership transfer.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-27T00:07:23+02:00",
+    "intent": "close cljd runtime migration tracking",
+    "tool": "apply_patch",
+    "rationale": "Mark the OpenSpec tasks complete and align session logs with the validated migration state.",
+    "result_code": 0
   }
 ]

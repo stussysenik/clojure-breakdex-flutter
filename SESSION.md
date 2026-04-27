@@ -38,3 +38,6 @@
 - Realigned the shell with the source Breakdex Flutter design system by porting panel surfaces, layered nav styling, expanded font and accent presets, and a closer settings layout.
 - Imported the verified Inter font assets from the source Breakdex Flutter app and wired them into the local Flutter theme for real typography parity.
 - Added a Maestro smoke flow, validated the iOS simulator runtime through FlowDeck, and re-verified the app with `flutter analyze`, `flutter test`, and `./repro.sh`.
+- Finished the `cljd-runtime-migration` milestone by moving the runtime core, snapshot-map codecs, and theme decision logic into CLJD-authored modules under `src/breakdex/`.
+- Thinned handwritten Dart runtime code down to Flutter/package seams, JSON encoding, persistence, and generated-API adapters while keeping the existing shell flows intact.
+- Expanded coverage for CLJD-owned theme behavior and re-verified the migrated runtime with `clojure -M:cljd compile`, `./repro.sh`, and `flutter build ios --simulator --no-codesign`.

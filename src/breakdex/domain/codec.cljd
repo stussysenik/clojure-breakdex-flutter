@@ -1,0 +1,248 @@
+(ns breakdex.domain.codec
+  (:require ["dart:convert" :as convert]
+            ["dart:core" :as dart:core]
+            ["package:cljd_clojuredart/breakdex/domain.dart" :as d]))
+
+(defn ^dart:core/Map dart-map [m]
+  (Map/fromEntries (. ^List (seq m) #/(cast MapEntry))))
+
+(defn dart-map? [value]
+  (instance? dart:core/Map value))
+
+(defn dart-list [xs]
+  (. ^List (vec xs) #/(cast dynamic)))
+
+(defn move-level-name [level]
+  (cond
+    (= level d/MoveLevel.newMove) "newMove"
+    (= level d/MoveLevel.learning) "learning"
+    (= level d/MoveLevel.review) "review"
+    (= level d/MoveLevel.mastery) "mastery"
+    :else "newMove"))
+
+(defn theme-setting-name [setting]
+  (cond
+    (= setting d/ThemeSetting.system) "system"
+    (= setting d/ThemeSetting.dark) "dark"
+    (= setting d/ThemeSetting.light) "light"
+    :else "system"))
+
+(defn viewing-mode-name [mode]
+  (cond
+    (= mode d/ViewingMode.standard) "standard"
+    (= mode d/ViewingMode.monoOutline) "monoOutline"
+    :else "standard"))
+
+(defn font-family-name [family]
+  (cond
+    (= family d/AppFontFamily.inter) "inter"
+    (= family d/AppFontFamily.outfit) "outfit"
+    (= family d/AppFontFamily.poppins) "poppins"
+    (= family d/AppFontFamily.spaceMono) "spaceMono"
+    (= family d/AppFontFamily.jetBrainsMono) "jetBrainsMono"
+    (= family d/AppFontFamily.system) "system"
+    :else "inter"))
+
+(defn accent-preset-name [preset]
+  (cond
+    (= preset d/AccentPreset.blue) "blue"
+    (= preset d/AccentPreset.violet) "violet"
+    (= preset d/AccentPreset.purple) "purple"
+    (= preset d/AccentPreset.coral) "coral"
+    (= preset d/AccentPreset.amber) "amber"
+    (= preset d/AccentPreset.emerald) "emerald"
+    (= preset d/AccentPreset.teal) "teal"
+    (= preset d/AccentPreset.sky) "sky"
+    (= preset d/AccentPreset.magenta) "magenta"
+    (= preset d/AccentPreset.pink) "pink"
+    (= preset d/AccentPreset.gold) "gold"
+    (= preset d/AccentPreset.neutral) "neutral"
+    :else "blue"))
+
+(defn move->snapshot [move]
+  (dart-map
+    {"id" (.-id move)
+     "name" (.-name move)
+     "category" (.-category move)
+     "notes" (.-notes move)
+     "level" (move-level-name (.-level move))
+     "focusScore" (.-focusScore move)
+     "createdAt" (.toIso8601String (.-createdAt move))
+     "lastTrainedAt" (.toIso8601String (.-lastTrainedAt move))
+     "comboHints" (dart-list (.-comboHints move))}))
+
+(defn review-session->snapshot [session]
+  (dart-map
+    {"again" (.-again session)
+     "hard" (.-hard session)
+     "good" (.-good session)
+     "easy" (.-easy session)}))
+
+(defn appearance->snapshot [appearance]
+  (dart-map
+    {"themeSetting" (theme-setting-name (.-themeSetting appearance))
+     "viewingMode" (viewing-mode-name (.-viewingMode appearance))
+     "fontFamily" (font-family-name (.-fontFamily appearance))
+     "accentPreset" (accent-preset-name (.-accentPreset appearance))}))
+
+(defn app-state-to-snapshot [state]
+  (dart-map
+    {"moves" (dart-list (mapv move->snapshot (.-moves state)))
+     "query" (.-query state)
+     "appearance" (appearance->snapshot (.-appearance state))
+     "reviewSession" (review-session->snapshot (.-reviewSession state))}))
+
+(defn encode-app-state [state]
+  (convert/jsonEncode (app-state-to-snapshot state)))
+
+(defn move-level-from-name [value]
+  (cond
+    (= value "newMove") d/MoveLevel.newMove
+    (= value "learning") d/MoveLevel.learning
+    (= value "review") d/MoveLevel.review
+    (= value "mastery") d/MoveLevel.mastery
+    :else nil))
+
+(defn theme-setting-from-name [value]
+  (cond
+    (= value "system") d/ThemeSetting.system
+    (= value "dark") d/ThemeSetting.dark
+    (= value "light") d/ThemeSetting.light
+    :else nil))
+
+(defn viewing-mode-from-name [value]
+  (cond
+    (= value "standard") d/ViewingMode.standard
+    (= value "monoOutline") d/ViewingMode.monoOutline
+    :else nil))
+
+(defn font-family-from-name [value]
+  (cond
+    (= value "inter") d/AppFontFamily.inter
+    (= value "outfit") d/AppFontFamily.outfit
+    (= value "poppins") d/AppFontFamily.poppins
+    (= value "spaceMono") d/AppFontFamily.spaceMono
+    (= value "jetBrainsMono") d/AppFontFamily.jetBrainsMono
+    (= value "system") d/AppFontFamily.system
+    :else nil))
+
+(defn accent-preset-from-name [value]
+  (cond
+    (= value "blue") d/AccentPreset.blue
+    (= value "violet") d/AccentPreset.violet
+    (= value "purple") d/AccentPreset.purple
+    (= value "coral") d/AccentPreset.coral
+    (= value "amber") d/AccentPreset.amber
+    (= value "emerald") d/AccentPreset.emerald
+    (= value "teal") d/AccentPreset.teal
+    (= value "sky") d/AccentPreset.sky
+    (= value "magenta") d/AccentPreset.magenta
+    (= value "pink") d/AccentPreset.pink
+    (= value "gold") d/AccentPreset.gold
+    (= value "neutral") d/AccentPreset.neutral
+    :else nil))
+
+(defn appearance-from-legacy-dark-mode [legacy-dark-mode]
+  (cond
+    (nil? legacy-dark-mode) d/AppearancePreferences.defaults
+    (boolean? legacy-dark-mode)
+    (. d/AppearancePreferences.defaults copyWith
+       .themeSetting (if legacy-dark-mode d/ThemeSetting.dark d/ThemeSetting.light))
+    :else nil))
+
+(defn appearance-from-snapshot [value legacy-dark-mode]
+  (if (nil? value)
+    (appearance-from-legacy-dark-mode legacy-dark-mode)
+    (when (dart-map? value)
+      (let [legacy (appearance-from-legacy-dark-mode legacy-dark-mode)
+            theme-setting (or (theme-setting-from-name (get value "themeSetting"))
+                              (when-not (nil? legacy) (.-themeSetting legacy)))
+            viewing-mode (or (viewing-mode-from-name (get value "viewingMode"))
+                             (.-viewingMode d/AppearancePreferences.defaults))
+            font-family (or (font-family-from-name (get value "fontFamily"))
+                            (.-fontFamily d/AppearancePreferences.defaults))
+            accent-preset (or (accent-preset-from-name (get value "accentPreset"))
+                              (.-accentPreset d/AppearancePreferences.defaults))]
+        (when (and theme-setting viewing-mode font-family accent-preset)
+          (d/AppearancePreferences.
+            .themeSetting theme-setting
+            .viewingMode viewing-mode
+            .fontFamily font-family
+            .accentPreset accent-preset))))))
+
+(defn date-time-from-value [value]
+  (when (string? value)
+    (dart:core/DateTime.tryParse value)))
+
+(defn string-list-from-value [value]
+  (when (instance? dart:core/List value)
+    (let [entries (vec value)]
+      (when (every? string? entries)
+        entries))))
+
+(defn review-session-from-snapshot [value]
+  (when (dart-map? value)
+    (let [again (get value "again")
+          hard (get value "hard")
+          good (get value "good")
+          easy (get value "easy")]
+      (when (and (int? again) (int? hard) (int? good) (int? easy))
+        (d/ReviewSession.
+          .again again
+          .hard hard
+          .good good
+          .easy easy)))))
+
+(defn move-from-snapshot [value]
+  (when (dart-map? value)
+    (let [id (get value "id")
+          name (get value "name")
+          category (get value "category")
+          notes (get value "notes")
+          level (move-level-from-name (get value "level"))
+          focus-score (get value "focusScore")
+          created-at (date-time-from-value (get value "createdAt"))
+          last-trained-at (date-time-from-value (get value "lastTrainedAt"))
+          combo-hints (string-list-from-value (get value "comboHints"))]
+      (when (and (string? id)
+                 (string? name)
+                 (string? category)
+                 (string? notes)
+                 level
+                 (int? focus-score)
+                 created-at
+                 last-trained-at
+                 combo-hints)
+        (d/MoveEntry.
+          .id id
+          .name name
+          .category category
+          .notes notes
+          .level level
+          .focusScore focus-score
+          .createdAt created-at
+          .lastTrainedAt last-trained-at
+          .comboHints (dart-list combo-hints))))))
+
+(defn app-state-from-snapshot [snapshot]
+  (when (dart-map? snapshot)
+    (let [moves-value (get snapshot "moves")
+          query (get snapshot "query")
+          appearance-value (get snapshot "appearance")
+          legacy-dark-mode (get snapshot "darkMode")
+          review-session-value (get snapshot "reviewSession")]
+      (when (and (instance? dart:core/List moves-value) (string? query))
+        (let [moves (mapv move-from-snapshot moves-value)
+              review-session (review-session-from-snapshot review-session-value)
+              appearance (appearance-from-snapshot appearance-value legacy-dark-mode)]
+          (when (and (every? some? moves) review-session appearance)
+            (d/AppState.
+              .moves (dart-list moves)
+              .query query
+              .appearance appearance
+              .reviewSession review-session)))))))
+
+(defn app-state-from-encoded [source]
+  (try
+    (app-state-from-snapshot (convert/jsonDecode source))
+    (catch dart:core/FormatException _ nil)))

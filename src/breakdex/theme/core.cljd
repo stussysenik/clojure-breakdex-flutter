@@ -1,0 +1,111 @@
+(ns breakdex.theme.core
+  (:require ["package:flutter/foundation.dart" :as f]
+            ["package:flutter/material.dart" :as m]
+            ["package:cljd_clojuredart/breakdex/domain.dart" :as d]
+            ["package:cljd_clojuredart/breakdex/theme.dart" :as t]))
+
+(defn theme-mode-for [setting]
+  (cond
+    (= setting d/ThemeSetting.system) m/ThemeMode.system
+    (= setting d/ThemeSetting.dark) m/ThemeMode.dark
+    (= setting d/ThemeSetting.light) m/ThemeMode.light
+    :else m/ThemeMode.system))
+
+(defn accent-color-for [preset]
+  (cond
+    (= preset d/AccentPreset.blue) (m/Color 0xFF2362A2)
+    (= preset d/AccentPreset.violet) (m/Color 0xFF6929C4)
+    (= preset d/AccentPreset.purple) (m/Color 0xFF8A3FFC)
+    (= preset d/AccentPreset.coral) (m/Color 0xFFDA1E28)
+    (= preset d/AccentPreset.amber) (m/Color 0xFFFF6F00)
+    (= preset d/AccentPreset.emerald) (m/Color 0xFF198038)
+    (= preset d/AccentPreset.teal) (m/Color 0xFF08BDBA)
+    (= preset d/AccentPreset.sky) (m/Color 0xFF33B1FF)
+    (= preset d/AccentPreset.magenta) (m/Color 0xFFE040FB)
+    (= preset d/AccentPreset.pink) (m/Color 0xFFFF7EB6)
+    (= preset d/AccentPreset.gold) (m/Color 0xFFD4A017)
+    (= preset d/AccentPreset.neutral) (m/Color 0xFFA2AAB4)
+    :else (m/Color 0xFF2362A2)))
+
+(defn resolved-font-family [family]
+  (cond
+    (= family d/AppFontFamily.inter) "Inter"
+    (or (= family d/AppFontFamily.spaceMono)
+        (= family d/AppFontFamily.jetBrainsMono))
+    (cond
+      (= f/defaultTargetPlatform f/TargetPlatform.iOS) "Menlo"
+      (= f/defaultTargetPlatform f/TargetPlatform.macOS) "Menlo"
+      :else "monospace")
+    :else nil))
+
+(defn semantic-theme-for [is-mono text]
+  (if is-mono
+    (t/BreakdexSemanticTheme.
+      .isMonoOutline true
+      .stateNew text
+      .stateLearning text
+      .stateReview text
+      .stateMastery text
+      .actionAgain text
+      .actionHard text
+      .actionGood text
+      .actionEasy text)
+    (t/BreakdexSemanticTheme.
+      .isMonoOutline false
+      .stateNew t/BreakdexColors.stateNew
+      .stateLearning t/BreakdexColors.stateLearning
+      .stateReview t/BreakdexColors.stateReview
+      .stateMastery t/BreakdexColors.stateMastery
+      .actionAgain t/BreakdexColors.actionAgain
+      .actionHard t/BreakdexColors.actionHard
+      .actionGood t/BreakdexColors.actionGood
+      .actionEasy t/BreakdexColors.actionEasy)))
+
+(defn theme-spec [brightness appearance]
+  (let [is-dark (= brightness m/Brightness.dark)
+        is-mono (= (.-viewingMode appearance) d/ViewingMode.monoOutline)
+        accent (accent-color-for (.-accentPreset appearance))
+        background (cond
+                     (and (not is-dark) (not is-mono)) t/BreakdexColors.lightBg
+                     (and (not is-dark) is-mono) t/BreakdexColors.monoLightBg
+                     (and is-dark (not is-mono)) t/BreakdexColors.darkBg
+                     :else t/BreakdexColors.monoDarkBg)
+        surface (cond
+                  (and (not is-dark) (not is-mono)) t/BreakdexColors.lightCard
+                  (and (not is-dark) is-mono) t/BreakdexColors.monoLightCard
+                  (and is-dark (not is-mono)) t/BreakdexColors.darkCard
+                  :else t/BreakdexColors.monoDarkCard)
+        fill (cond
+               (and (not is-dark) (not is-mono)) t/BreakdexColors.lightFill
+               (and (not is-dark) is-mono) t/BreakdexColors.monoLightFill
+               (and is-dark (not is-mono)) t/BreakdexColors.darkFill
+               :else t/BreakdexColors.monoDarkFill)
+        text (cond
+               (and (not is-dark) (not is-mono)) t/BreakdexColors.lightText
+               (and (not is-dark) is-mono) t/BreakdexColors.monoLightText
+               (and is-dark (not is-mono)) t/BreakdexColors.darkText
+               :else t/BreakdexColors.monoDarkText)
+        secondary (cond
+                    (and (not is-dark) (not is-mono)) t/BreakdexColors.lightSecondary
+                    (and (not is-dark) is-mono) t/BreakdexColors.monoLightSecondary
+                    (and is-dark (not is-mono)) t/BreakdexColors.darkSecondary
+                    :else t/BreakdexColors.monoDarkSecondary)
+        separator (cond
+                    (and (not is-dark) (not is-mono)) t/BreakdexColors.lightSeparator
+                    (and (not is-dark) is-mono) t/BreakdexColors.monoLightSeparator
+                    (and is-dark (not is-mono)) t/BreakdexColors.darkSeparator
+                    :else t/BreakdexColors.monoDarkSeparator)
+        effective-accent (if is-mono text accent)
+        semantic-theme (semantic-theme-for is-mono text)]
+    (t/BreakdexThemeSpec.
+      .isMonoOutline is-mono
+      .background background
+      .surface surface
+      .fill fill
+      .text text
+      .secondary secondary
+      .separator separator
+      .effectiveAccent effective-accent
+      .onPrimary (if is-mono background m/Colors.white)
+      .semanticTheme semantic-theme
+      .fontFamily (resolved-font-family (.-fontFamily appearance)))))

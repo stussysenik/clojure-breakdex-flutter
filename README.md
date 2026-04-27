@@ -5,12 +5,13 @@ Minimal Flutter implementation of Breakdex, with the live product runtime in Dar
 ## Table Of Contents
 
 1. [Intentions](#intentions)
-2. [What Is Here](#what-is-here)
-3. [Run](#run)
-4. [Design System](#design-system)
-5. [Verify](#verify)
-6. [Automation](#automation)
-7. [Working Contract](#working-contract)
+2. [Status](#status)
+3. [What Is Here](#what-is-here)
+4. [Run](#run)
+5. [Design System](#design-system)
+6. [Verify](#verify)
+7. [Automation](#automation)
+8. [Working Contract](#working-contract)
 
 ## Intentions
 
@@ -19,14 +20,36 @@ Minimal Flutter implementation of Breakdex, with the live product runtime in Dar
 - keep generated Dart as an artifact and move authored product logic into active CLJD modules under `src/`
 - preserve the current product behavior, persistence shape, and design-system direction while the migration is in progress
 
+## Status
+
+Current migration state as of `2026-04-27`:
+
+- [x] CLJD owns the app entrypoint again through `src/breakdex/main.cljd`
+- [x] CLJD owns runtime reducers, selectors, snapshot-map codecs, and theme decision logic under `src/breakdex/`
+- [x] Flutter still boots, analyzes, tests, and builds through the thin Dart shell and adapter seams
+- [x] The iOS simulator smoke flow reaches Arsenal, Drill, and Settings on the migrated runtime
+- [ ] CLJD compile warnings from dynamic member access still need cleanup
+- [ ] Screen-by-screen CLJD composition is still ahead; this repo only moved runtime ownership, not every widget tree
+
+## Most Recent TODO Tracklist
+
+- [ ] Remove dynamic CLJD compiler warnings in `src/breakdex/domain/core.cljd`, `src/breakdex/domain/codec.cljd`, and `src/breakdex/theme/core.cljd`
+- [ ] Extend Maestro beyond the current shell smoke into persisted settings, move edit/delete, and review-cycle flows
+- [ ] Continue CLJD-first screen migration starting with Settings and Arsenal composition
+- [ ] Decide whether persistence should remain a Dart-owned adapter or move behind a tighter CLJD seam
+
 ## What is here
 
-- `lib/breakdex/`: native Dart runtime with immutable app state, reducers, selectors, and UI
+- `lib/breakdex/`: Flutter shell, persistence seam, and Dart adapter surface around the CLJD-owned runtime
 - `lib/breakdex/cljd_bridge.dart`: thin Dart bridge that lets CLJD boot the real Breakdex shell
+- `lib/breakdex/domain.dart`: shared Dart data contract plus generated-API adapters into the CLJD runtime
+- `lib/breakdex/store.dart`: `ValueNotifier` shell that applies CLJD reducers and persists resulting app state
 - `lib/breakdex/persistence.dart`: local storage adapter that hydrates and saves the runtime snapshot
 - `lib/breakdex/app.dart`: product shell with add, edit, delete, drill, stats, settings, and source-aligned panel/nav treatment
-- `lib/breakdex/theme.dart`: local design-system adapter that ports the source Breakdex Flutter theme primitives into the smaller runtime
+- `lib/breakdex/theme.dart`: Flutter theme primitives plus a Dart adapter around CLJD-owned theme decisions
 - `assets/fonts/Inter/`: verified Inter font assets copied from the source Breakdex Flutter app for typography parity
+- `src/breakdex/domain/`: active CLJD-authored runtime core and snapshot codecs
+- `src/breakdex/theme/`: active CLJD-authored theme and appearance decision logic
 - `src/`: active ClojureDart sources; `src/breakdex/main.cljd` is the app entrypoint source compiled into `lib/cljd-out/`
 - `lib/breakdex/*.cljd`: preserved earlier CLJD reference files that are not on the active compile path
 - `.maestro/smoke.yaml`: iOS simulator smoke flow for the shell
@@ -51,7 +74,7 @@ For live ClojureDart work, edit files under `src/` and use `clojure -M:cljd flut
 
 ## Design System
 
-- the runtime intentionally tracks the sibling source app at `../breaking-computer-vision/repos/breakdex-flutter`
+- the runtime intentionally tracks the sibling source app at `~/Desktop/breakdex-flutter`
 - the local shell now reuses the source app's core palette, panel/shadow treatment, frosted bottom navigation direction, typography scale, viewing modes, and accent model
 - the port is still smaller than the source app: it preserves the Breakdex look and control model without importing unrelated production features
 - when design parity work continues, treat the source app as the visual contract and keep this repo's tokens/components derived from that implementation rather than inventing new local styles
@@ -92,6 +115,7 @@ Notes:
 - the current Maestro flow validates exposed, stable controls and tab transitions
 - FlowDeck remains useful for authoritative simulator screenshots and accessibility-tree inspection when a static text node is not exposed cleanly to Maestro
 - the smoke flow assumes the default iOS simulator bundle id `com.example.cljdClojuredart`
+- the last verified smoke run completed all app assertions, then hit a simulator-side SpringBoard teardown crash after the final screenshot
 
 ## Working Contract
 

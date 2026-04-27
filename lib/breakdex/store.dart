@@ -20,7 +20,7 @@ class BreakdexStore extends ValueNotifier<AppState> {
     String category = '',
     String notes = '',
   }) {
-    _setState(addMove(value, name: name, category: category, notes: notes));
+    _setState(addMove(value, name, category, notes));
   }
 
   void editMoveEntry({
@@ -29,15 +29,7 @@ class BreakdexStore extends ValueNotifier<AppState> {
     String category = '',
     String notes = '',
   }) {
-    _setState(
-      editMove(
-        value,
-        moveId: moveId,
-        name: name,
-        category: category,
-        notes: notes,
-      ),
-    );
+    _setState(editMove(value, moveId, name, category, notes));
   }
 
   void deleteMoveEntry(String moveId) {

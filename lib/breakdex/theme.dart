@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../cljd-out/breakdex/theme/core.dart' as cljd;
 import 'domain.dart';
 
 abstract final class BreakdexSpacing {
@@ -206,6 +206,35 @@ class BreakdexSemanticTheme extends ThemeExtension<BreakdexSemanticTheme> {
   }
 }
 
+@immutable
+class BreakdexThemeSpec {
+  const BreakdexThemeSpec({
+    required this.isMonoOutline,
+    required this.background,
+    required this.surface,
+    required this.fill,
+    required this.text,
+    required this.secondary,
+    required this.separator,
+    required this.effectiveAccent,
+    required this.onPrimary,
+    required this.semanticTheme,
+    required this.fontFamily,
+  });
+
+  final bool isMonoOutline;
+  final Color background;
+  final Color surface;
+  final Color fill;
+  final Color text;
+  final Color secondary;
+  final Color separator;
+  final Color effectiveAccent;
+  final Color onPrimary;
+  final BreakdexSemanticTheme semanticTheme;
+  final String? fontFamily;
+}
+
 abstract final class BreakdexSurfaces {
   static BoxDecoration panel(
     BuildContext context, {
@@ -258,115 +287,36 @@ abstract final class BreakdexSurfaces {
   }
 }
 
-ThemeMode themeModeFor(ThemeSetting setting) {
-  return switch (setting) {
-    ThemeSetting.system => ThemeMode.system,
-    ThemeSetting.dark => ThemeMode.dark,
-    ThemeSetting.light => ThemeMode.light,
-  };
-}
+ThemeMode themeModeFor(ThemeSetting setting) =>
+    cljd.theme_mode_for(setting) as ThemeMode;
 
-Color accentColorFor(AccentPreset preset) {
-  return switch (preset) {
-    AccentPreset.blue => const Color(0xFF2362A2),
-    AccentPreset.violet => const Color(0xFF6929C4),
-    AccentPreset.purple => const Color(0xFF8A3FFC),
-    AccentPreset.coral => const Color(0xFFDA1E28),
-    AccentPreset.amber => const Color(0xFFFF6F00),
-    AccentPreset.emerald => const Color(0xFF198038),
-    AccentPreset.teal => const Color(0xFF08BDBA),
-    AccentPreset.sky => const Color(0xFF33B1FF),
-    AccentPreset.magenta => const Color(0xFFE040FB),
-    AccentPreset.pink => const Color(0xFFFF7EB6),
-    AccentPreset.gold => const Color(0xFFD4A017),
-    AccentPreset.neutral => const Color(0xFFA2AAB4),
-  };
-}
+Color accentColorFor(AccentPreset preset) =>
+    cljd.accent_color_for(preset) as Color;
 
 ThemeData buildBreakdexTheme({
   required Brightness brightness,
   required AppearancePreferences appearance,
 }) {
-  final isDark = brightness == Brightness.dark;
-  final isMono = appearance.viewingMode == ViewingMode.monoOutline;
-  final accent = accentColorFor(appearance.accentPreset);
-
-  final background = switch ((isDark, isMono)) {
-    (false, false) => BreakdexColors.lightBg,
-    (false, true) => BreakdexColors.monoLightBg,
-    (true, false) => BreakdexColors.darkBg,
-    (true, true) => BreakdexColors.monoDarkBg,
-  };
-  final surface = switch ((isDark, isMono)) {
-    (false, false) => BreakdexColors.lightCard,
-    (false, true) => BreakdexColors.monoLightCard,
-    (true, false) => BreakdexColors.darkCard,
-    (true, true) => BreakdexColors.monoDarkCard,
-  };
-  final fill = switch ((isDark, isMono)) {
-    (false, false) => BreakdexColors.lightFill,
-    (false, true) => BreakdexColors.monoLightFill,
-    (true, false) => BreakdexColors.darkFill,
-    (true, true) => BreakdexColors.monoDarkFill,
-  };
-  final text = switch ((isDark, isMono)) {
-    (false, false) => BreakdexColors.lightText,
-    (false, true) => BreakdexColors.monoLightText,
-    (true, false) => BreakdexColors.darkText,
-    (true, true) => BreakdexColors.monoDarkText,
-  };
-  final secondary = switch ((isDark, isMono)) {
-    (false, false) => BreakdexColors.lightSecondary,
-    (false, true) => BreakdexColors.monoLightSecondary,
-    (true, false) => BreakdexColors.darkSecondary,
-    (true, true) => BreakdexColors.monoDarkSecondary,
-  };
-  final separator = switch ((isDark, isMono)) {
-    (false, false) => BreakdexColors.lightSeparator,
-    (false, true) => BreakdexColors.monoLightSeparator,
-    (true, false) => BreakdexColors.darkSeparator,
-    (true, true) => BreakdexColors.monoDarkSeparator,
-  };
-
-  final effectiveAccent = isMono ? text : accent;
-  final semanticTheme = isMono
-      ? BreakdexSemanticTheme(
-          isMonoOutline: true,
-          stateNew: text,
-          stateLearning: text,
-          stateReview: text,
-          stateMastery: text,
-          actionAgain: text,
-          actionHard: text,
-          actionGood: text,
-          actionEasy: text,
-        )
-      : const BreakdexSemanticTheme(
-          isMonoOutline: false,
-          stateNew: BreakdexColors.stateNew,
-          stateLearning: BreakdexColors.stateLearning,
-          stateReview: BreakdexColors.stateReview,
-          stateMastery: BreakdexColors.stateMastery,
-          actionAgain: BreakdexColors.actionAgain,
-          actionHard: BreakdexColors.actionHard,
-          actionGood: BreakdexColors.actionGood,
-          actionEasy: BreakdexColors.actionEasy,
-        );
+  final spec = cljd.theme_spec(brightness, appearance) as BreakdexThemeSpec;
 
   final colorScheme = ColorScheme(
     brightness: brightness,
-    primary: effectiveAccent,
-    onPrimary: isMono ? background : Colors.white,
-    secondary: secondary,
-    onSecondary: text,
-    error: BreakdexColors.actionAgain,
+    primary: spec.effectiveAccent,
+    onPrimary: spec.onPrimary,
+    secondary: spec.secondary,
+    onSecondary: spec.text,
+    error: spec.semanticTheme.actionAgain,
     onError: Colors.white,
-    surface: surface,
-    onSurface: text,
-    surfaceContainerHighest: fill,
-    outline: separator,
+    surface: spec.surface,
+    onSurface: spec.text,
+    surfaceContainerHighest: spec.fill,
+    outline: spec.separator,
   );
-  final textTheme = _textTheme(text, secondary, family: appearance.fontFamily);
+  final textTheme = _textTheme(
+    spec.text,
+    spec.secondary,
+    fontFamily: spec.fontFamily,
+  );
 
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(BreakdexRadius.lg),
@@ -376,13 +326,13 @@ ThemeData buildBreakdexTheme({
     brightness: brightness,
     useMaterial3: true,
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: background,
-    canvasColor: background,
+    scaffoldBackgroundColor: spec.background,
+    canvasColor: spec.background,
     textTheme: textTheme,
-    extensions: [semanticTheme],
+    extensions: [spec.semanticTheme],
     appBarTheme: AppBarTheme(
-      backgroundColor: background,
-      foregroundColor: text,
+      backgroundColor: spec.background,
+      foregroundColor: spec.text,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
@@ -396,7 +346,7 @@ ThemeData buildBreakdexTheme({
       },
     ),
     cardTheme: CardThemeData(
-      color: surface,
+      color: spec.surface,
       margin: EdgeInsets.zero,
       elevation: 0,
       shadowColor: BreakdexShadows.soft(brightness).first.color,
@@ -409,7 +359,7 @@ ThemeData buildBreakdexTheme({
       style: FilledButton.styleFrom(
         elevation: 0,
         shadowColor: Colors.transparent,
-        backgroundColor: effectiveAccent,
+        backgroundColor: spec.effectiveAccent,
         foregroundColor: colorScheme.onPrimary,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         shape: buttonShape,
@@ -420,7 +370,7 @@ ThemeData buildBreakdexTheme({
       style: ElevatedButton.styleFrom(
         elevation: 0,
         shadowColor: Colors.transparent,
-        backgroundColor: effectiveAccent,
+        backgroundColor: spec.effectiveAccent,
         foregroundColor: colorScheme.onPrimary,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         shape: buttonShape,
@@ -429,9 +379,12 @@ ThemeData buildBreakdexTheme({
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: text,
-        backgroundColor: surface,
-        side: BorderSide(color: separator, width: isMono ? 1.2 : 1),
+        foregroundColor: spec.text,
+        backgroundColor: spec.surface,
+        side: BorderSide(
+          color: spec.separator,
+          width: spec.isMonoOutline ? 1.2 : 1,
+        ),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(BreakdexRadius.sm),
@@ -440,18 +393,18 @@ ThemeData buildBreakdexTheme({
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: fill,
-      selectedColor: effectiveAccent,
-      secondarySelectedColor: effectiveAccent,
+      backgroundColor: spec.fill,
+      selectedColor: spec.effectiveAccent,
+      secondarySelectedColor: spec.effectiveAccent,
       showCheckmark: false,
       side: BorderSide(
-        color: separator.withValues(alpha: isMono ? 1 : 0.45),
-        width: isMono ? 1.2 : 1,
+        color: spec.separator.withValues(alpha: spec.isMonoOutline ? 1 : 0.45),
+        width: spec.isMonoOutline ? 1.2 : 1,
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(BreakdexRadius.sm),
       ),
-      labelStyle: textTheme.bodySmall!.copyWith(color: text),
+      labelStyle: textTheme.bodySmall!.copyWith(color: spec.text),
       secondaryLabelStyle: textTheme.bodySmall!.copyWith(
         color: colorScheme.onPrimary,
         fontWeight: FontWeight.w600,
@@ -462,7 +415,7 @@ ThemeData buildBreakdexTheme({
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: surface,
+      backgroundColor: spec.surface,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -470,13 +423,17 @@ ThemeData buildBreakdexTheme({
         ),
       ),
     ),
-    dividerTheme: DividerThemeData(color: separator, thickness: 1, space: 0),
+    dividerTheme: DividerThemeData(
+      color: spec.separator,
+      thickness: 1,
+      space: 0,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: fill,
-      hintStyle: textTheme.bodyMedium?.copyWith(color: secondary),
-      labelStyle: textTheme.bodySmall?.copyWith(color: secondary),
-      prefixIconColor: secondary,
+      fillColor: spec.fill,
+      hintStyle: textTheme.bodyMedium?.copyWith(color: spec.secondary),
+      labelStyle: textTheme.bodySmall?.copyWith(color: spec.secondary),
+      prefixIconColor: spec.secondary,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: BreakdexSpacing.md,
         vertical: 14,
@@ -484,42 +441,44 @@ ThemeData buildBreakdexTheme({
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(BreakdexRadius.sm),
         borderSide: BorderSide(
-          color: separator.withValues(alpha: 0.4),
-          width: isMono ? 1.2 : 1,
+          color: spec.separator.withValues(alpha: 0.4),
+          width: spec.isMonoOutline ? 1.2 : 1,
         ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(BreakdexRadius.sm),
         borderSide: BorderSide(
-          color: separator.withValues(alpha: 0.4),
-          width: isMono ? 1.2 : 1,
+          color: spec.separator.withValues(alpha: 0.4),
+          width: spec.isMonoOutline ? 1.2 : 1,
         ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(BreakdexRadius.sm),
         borderSide: BorderSide(
-          color: effectiveAccent,
-          width: isMono ? 1.4 : 1.2,
+          color: spec.effectiveAccent,
+          width: spec.isMonoOutline ? 1.4 : 1.2,
         ),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: surface,
-      contentTextStyle: textTheme.bodyMedium?.copyWith(color: text),
-      actionTextColor: effectiveAccent,
+      backgroundColor: spec.surface,
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: spec.text),
+      actionTextColor: spec.effectiveAccent,
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
-      backgroundColor: surface,
-      selectedItemColor: effectiveAccent,
-      unselectedItemColor: secondary,
+      backgroundColor: spec.surface,
+      selectedItemColor: spec.effectiveAccent,
+      unselectedItemColor: spec.secondary,
       type: BottomNavigationBarType.fixed,
       elevation: 0,
       showSelectedLabels: true,
       showUnselectedLabels: true,
       selectedLabelStyle: textTheme.labelSmall?.copyWith(
-        color: effectiveAccent,
+        color: spec.effectiveAccent,
       ),
-      unselectedLabelStyle: textTheme.labelSmall?.copyWith(color: secondary),
+      unselectedLabelStyle: textTheme.labelSmall?.copyWith(
+        color: spec.secondary,
+      ),
     ),
   );
 }
@@ -527,7 +486,7 @@ ThemeData buildBreakdexTheme({
 TextTheme _textTheme(
   Color textColor,
   Color secondaryColor, {
-  required AppFontFamily family,
+  required String? fontFamily,
 }) {
   TextStyle style(
     double size,
@@ -537,7 +496,7 @@ TextTheme _textTheme(
     Color? color,
   }) {
     return TextStyle(
-      fontFamily: _resolvedFontFamily(family),
+      fontFamily: fontFamily,
       fontSize: size,
       fontWeight: weight,
       height: height,
@@ -564,18 +523,4 @@ TextTheme _textTheme(
       color: secondaryColor,
     ),
   );
-}
-
-String? _resolvedFontFamily(AppFontFamily family) {
-  return switch (family) {
-    AppFontFamily.inter => 'Inter',
-    AppFontFamily.spaceMono ||
-    AppFontFamily.jetBrainsMono => switch (defaultTargetPlatform) {
-      TargetPlatform.iOS || TargetPlatform.macOS => 'Menlo',
-      _ => 'monospace',
-    },
-    AppFontFamily.outfit ||
-    AppFontFamily.poppins ||
-    AppFontFamily.system => null,
-  };
 }
