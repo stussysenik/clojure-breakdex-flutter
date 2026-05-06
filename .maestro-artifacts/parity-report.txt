@@ -1,0 +1,7 @@
+01-arsenal.png RMSE 12943.7 (0.197509)
+02-review.png RMSE 16330.3 (0.249185)
+03-progress.png RMSE 13752.3 (0.209847)
+04-lab.png RMSE 10255.1 (0.156482)
+05-flow.png RMSE 11326.5 (0.172831)
+06-settings.png RMSE 14533.3 (0.221765)
+07-detail.png RMSE 27206.2 (0.41514)

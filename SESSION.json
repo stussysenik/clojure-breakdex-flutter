@@ -187,5 +187,68 @@
     "tool": "apply_patch",
     "rationale": "Mark the OpenSpec tasks complete and align session logs with the validated migration state.",
     "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T00:39:00+02:00",
+    "intent": "remove cljd runtime warnings",
+    "tool": "apply_patch",
+    "rationale": "Tighten type hints in the authored CLJD runtime and trim redundant Dart adapter casts so the generated runtime compiles cleanly without dynamic-member warnings.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T00:39:00+02:00",
+    "intent": "verify clean cljd export path",
+    "tool": "exec_command",
+    "rationale": "Run warning-free CLJD compile, repro.sh, iOS simulator build, and web export to prove the rewritten app still matches the validated shell behavior.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T00:55:00+02:00",
+    "intent": "track shell composition migration",
+    "tool": "apply_patch",
+    "rationale": "Create a new OpenSpec change and move the active app root and navigation shell into CLJD-authored source while keeping Dart seam widgets explicit.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T00:55:00+02:00",
+    "intent": "verify cljd-owned shell root",
+    "tool": "exec_command",
+    "rationale": "Run CLJD compile, repro.sh, iOS simulator build, and web export after delegating the app root and shell composition to generated CLJD output.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T01:05:00+02:00",
+    "intent": "port primary screens to cljd",
+    "tool": "apply_patch",
+    "rationale": "Move Arsenal, Drill, Flow, and Stats composition into CLJD-authored screen modules and remove their superseded Dart implementations.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T01:05:00+02:00",
+    "intent": "verify cljd-owned primary screens",
+    "tool": "exec_command",
+    "rationale": "Run repro.sh, simulator build, and web export after switching the primary tabs to CLJD-authored screen composition.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T01:25:00+02:00",
+    "intent": "port settings and move detail flows to cljd",
+    "tool": "apply_patch",
+    "rationale": "Move the remaining Settings and move detail/editor composition into CLJD-authored UI modules, extract reusable Flutter widgets into an explicit Dart seam, and thin app.dart back to bootstrap ownership.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T01:25:00+02:00",
+    "intent": "extend cljd shell automation coverage",
+    "tool": "apply_patch",
+    "rationale": "Add widget coverage for the CLJD-owned Arsenal add flow now that the remaining screen composition lives under src/breakdex/ui.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-04-28T01:25:00+02:00",
+    "intent": "verify completed cljd shell composition change",
+    "tool": "exec_command",
+    "rationale": "Run repro.sh, iOS simulator build, and web export after completing the CLJD-owned Settings and move detail/editor migration.",
+    "result_code": 0
   }
 ]

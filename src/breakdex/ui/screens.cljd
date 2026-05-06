@@ -1,0 +1,551 @@
+(ns breakdex.ui.screens
+  (:require ["package:flutter/material.dart" :as m]
+            ["package:cljd_clojuredart/breakdex/combo_editor.dart" :as combo-editor]
+            ["package:cljd_clojuredart/breakdex/domain.dart" :as d]
+            ["package:cljd_clojuredart/breakdex/move_video.dart" :as move-video]
+            ["package:cljd_clojuredart/breakdex/store.dart" :as store]
+            ["package:cljd_clojuredart/breakdex/theme.dart" :as theme]
+            ["package:cljd_clojuredart/breakdex/ui.dart" :as ui]
+            [breakdex.ui.detail :as detail]
+            [breakdex.ui.settings :as settings]
+            [cljd.flutter :as f]))
+
+(defn screen-padding []
+  (m/EdgeInsets.fromLTRB
+    theme/BreakdexSpacing.screenEdge
+    theme/BreakdexSpacing.lg
+    theme/BreakdexSpacing.screenEdge
+    (+ m/kBottomNavigationBarHeight theme/BreakdexSpacing.xl)))
+
+(defn settings-action [ctx]
+  (ui/SettingsGearButton
+    .onTap (fn []
+             (settings/open-settings ctx)
+             nil)))
+
+(defn segmented-choice [ctx key label selected on-tap]
+  (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
+    (m/Expanded
+      .child
+      (m/GestureDetector
+        .key (m/Key key)
+        .onTap on-tap
+        .child
+        (m/AnimatedContainer
+          .duration theme/BreakdexMotion.fast
+          .curve theme/BreakdexMotion.productive
+          .padding (m/EdgeInsets.symmetric .vertical 10)
+          .decoration
+          (m/BoxDecoration
+            .color (if selected
+                     (.-surface color-scheme)
+                     m/Colors.transparent)
+            .borderRadius (m/BorderRadius.circular theme/BreakdexRadius.xs))
+          .child
+          (m/Center
+            .child
+            (m/Text
+              label
+              .style (.copyWith
+                       (.-bodySmall (.-textTheme (m/Theme.of ctx)))
+                       .color (if selected
+                                (.-onSurface color-scheme)
+                                (.-secondary color-scheme))
+                       .fontWeight (if selected
+                                     m/FontWeight.w600
+                                     m/FontWeight.w400)))))))))
+
+(defn segmented-control [ctx selected on-selected]
+  (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
+    (m/Container
+      .padding (m/EdgeInsets.all 4)
+      .decoration
+      (m/BoxDecoration
+        .color (.-surfaceContainerHighest color-scheme)
+        .borderRadius (m/BorderRadius.circular theme/BreakdexRadius.sm))
+      .child
+      (m/Row
+        .children
+        [(segmented-choice
+           ctx
+           "segment-moves"
+           "Moves"
+           (= selected 0)
+           (fn []
+             (on-selected 0)
+             nil))
+         (segmented-choice
+           ctx
+           "segment-combos"
+           "Combos"
+           (= selected 1)
+           (fn []
+             (on-selected 1)
+             nil))]))))
+
+(defn arsenal-screen [on-add]
+  (f/widget
+    :context ctx
+    :managed [segment-index (m/ValueNotifier 0)]
+    :watch [segment segment-index]
+    :let [current-store (store/BreakdexScope.of ctx)
+          state (.-value current-store)
+          moves (d/visibleMoves state)
+          combos (d/visibleCombos state)
+          due (d/dueMoves state)
+          focus (d/focusCategories state)
+          focus-summary (if (zero? (.-length ^List focus))
+                          "Rotation in sync"
+                          (.join ^Iterable focus " • "))
+          header [(ui/PageHeader
+                    .title "Moves"
+                    .subtitle "Search, shape, and maintain the active move rotation."
+                    .action (settings-action ctx))
+                  (m/SizedBox .height theme/BreakdexSpacing.md)
+                  (segmented-control
+                    ctx
+                    segment
+                    (fn [value]
+                      (.-value! segment-index value)))
+                  (m/SizedBox .height theme/BreakdexSpacing.md)
+                  (m/TextField
+                    .key (m/Key "search-moves-field")
+                     .onChanged (fn [value]
+                                 (.setQueryValue current-store value))
+                     .decoration (m/InputDecoration
+                                   .prefixIcon (m/Icon m/Icons.search)
+                                   .hintText (if (= segment 0)
+                                               "Search moves, categories, or notes"
+                                               "Search combos...")))
+                  (m/SizedBox .height theme/BreakdexSpacing.md)
+                  (m/Wrap
+                    .spacing theme/BreakdexSpacing.md
+                    .runSpacing theme/BreakdexSpacing.md
+                    .children
+                    [(ui/StatCard
+                       .label (if (= segment 0) "Moves" "Combos")
+                       .value (str (if (= segment 0)
+                                     (.-length ^List (.-moves state))
+                                     (.-length ^List combos))))
+                     (ui/StatCard
+                       .label (if (= segment 0) "Due" "Hints")
+                       .value (str (if (= segment 0)
+                                     (.-length ^List due)
+                                     (.-length ^List combos))))])
+                  (m/SizedBox .height theme/BreakdexSpacing.md)
+                  (ui/Panel
+                    .padding (m/EdgeInsets.all theme/BreakdexSpacing.md)
+                    .child
+                    (m/Column
+                      .crossAxisAlignment m/CrossAxisAlignment.start
+                      .children
+                      [(m/Text
+                         (if (= segment 0) "Rotation focus" "Combo workspace")
+                         .style (.-titleSmall (.-textTheme (m/Theme.of ctx))))
+                       (m/SizedBox .height theme/BreakdexSpacing.xs)
+                       (m/Text
+                         (if (= segment 0)
+                           focus-summary
+                           "Local combo records are hydrated from move hint sequences and persist with the rest of the runtime state.")
+                         .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))
+                       (m/SizedBox .height theme/BreakdexSpacing.md)
+                       (if (= segment 0)
+                         (m/FilledButton.icon
+                           .key (m/Key "add-move-button")
+                           .onPressed on-add
+                           .icon (m/Icon m/Icons.add)
+                           .label (m/Text "Add Move"))
+                         (m/FilledButton.icon
+                           .key (m/Key "add-combo-button")
+                           .onPressed (fn []
+                                        (combo-editor/showNewComboEditorSheet ctx current-store)
+                                        nil)
+                           .icon (m/Icon m/Icons.add)
+                           .label (m/Text "Add Combo")))]))
+                  (m/SizedBox .height theme/BreakdexSpacing.md)]]
+    (m/ListView
+      .padding (screen-padding)
+      .children
+      (if (= segment 1)
+        (if (zero? (.-length ^List combos))
+          (conj header
+            (m/Padding
+              .padding (m/EdgeInsets.only .top theme/BreakdexSpacing.xl)
+              .child (ui/EmptyState
+                       .icon m/Icons.route_outlined
+                       .title "No combos yet."
+                       .subtitle "Add hint-linked moves to seed local combo records for this runtime.")))
+          (into header
+            (map-indexed
+              (fn [idx ^d/ComboEntry combo]
+                (m/Padding
+                  .padding (m/EdgeInsets.only
+                             .bottom (if (= idx (dec (.-length ^List combos)))
+                                       0
+                                       theme/BreakdexSpacing.sm))
+                  .child
+                  (ui/ActionTile
+                    .key (m/Key (str "combo-row-" (.-id combo)))
+                    .icon m/Icons.route_outlined
+                    .label (str (.-name combo) " • " (.-length ^List (.-moveIds combo)) " steps")
+                    .onTap (fn []
+                             (detail/open-combo-detail ctx (.-id combo))
+                             nil))))
+              combos)))
+        (if (zero? (.-length ^List moves))
+        (conj header
+          (m/Padding
+            .padding (m/EdgeInsets.only .top theme/BreakdexSpacing.xxl)
+            .child (ui/EmptyState
+                     .icon m/Icons.music_off_outlined
+                     .title "No moves match the current search."
+                     .subtitle "Add a move or clear the query to rebuild the moves list.")))
+        (into header
+          (map (fn [^d/MoveEntry move]
+                 (ui/MoveRowCard
+                   .move move
+                   .onTap (fn []
+                            (detail/open-move-detail ctx (.-id move))
+                            nil)))
+            moves)))))))
+
+(defn drill-screen []
+  (f/widget
+    :context ctx
+    :managed [session-started (m/ValueNotifier false)]
+    :watch [started? session-started]
+    :let [current-store (store/BreakdexScope.of ctx)
+          state (.-value current-store)
+          current (d/currentReviewMove state)
+          session (.-reviewSession state)
+          due (d/dueMoves state)]
+    (if (nil? current)
+      (m/ListView
+        .padding (screen-padding)
+        .children
+        [(ui/PageHeader
+           .title "Drill"
+           .subtitle "Warm up the next review set before entering the live card."
+           .action (settings-action ctx))
+         (m/SizedBox .height theme/BreakdexSpacing.xxl)
+         (ui/EmptyState
+           .icon m/Icons.celebration_outlined
+           .title "All caught up."
+           .subtitle "No moves are due right now. Add a new move or lower a level to keep drilling.")])
+      (if (not started?)
+        (m/ListView
+          .padding (screen-padding)
+          .children
+          [(ui/PageHeader
+             .title "Drill"
+             .subtitle "Review launcher for the next focused mobile session."
+             .action (settings-action ctx))
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (m/Wrap
+             .spacing theme/BreakdexSpacing.md
+             .runSpacing theme/BreakdexSpacing.md
+             .children
+             [(ui/StatCard .label "Due" .value (str (.-length ^List due)))
+              (ui/StatCard .label "Accuracy" .value (str (.-accuracy session) "%"))])
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (ui/Panel
+             .padding (m/EdgeInsets.all theme/BreakdexSpacing.md)
+             .child
+             (m/Column
+               .crossAxisAlignment m/CrossAxisAlignment.start
+               .children
+               (vec
+                 (remove
+                   nil?
+                   [(ui/LevelPill .level (.-level ^d/MoveEntry current))
+                    (m/SizedBox .height theme/BreakdexSpacing.sm)
+                    (m/Text
+                      (.-name ^d/MoveEntry current)
+                      .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+                    (m/SizedBox .height theme/BreakdexSpacing.xs)
+                    (m/Text
+                      (if (.-isEmpty (.-category ^d/MoveEntry current))
+                        "Uncategorized"
+                        (.-category ^d/MoveEntry current))
+                      .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))
+                    (when (some? (.-videoPath ^d/MoveEntry current))
+                      (m/Column
+                        .crossAxisAlignment m/CrossAxisAlignment.start
+                        .children
+                        [(m/SizedBox .height theme/BreakdexSpacing.md)
+                         (move-video/MoveVideoPlayer
+                           .key (m/Key "drill-preview-video")
+                           .videoPath (.-videoPath ^d/MoveEntry current))]))
+                    (m/SizedBox .height theme/BreakdexSpacing.md)
+                    (m/Text
+                      (if (.-isEmpty (.-notes ^d/MoveEntry current))
+                        "Open the move to add notes and context for later sessions."
+                        (.-notes ^d/MoveEntry current)))
+                    (m/SizedBox .height theme/BreakdexSpacing.md)
+                    (ui/LabeledValue
+                      .label "Focus score"
+                      .value (str (.-focusScore ^d/MoveEntry current)))
+                    (m/SizedBox .height theme/BreakdexSpacing.lg)
+                    (m/FilledButton
+                      .key (m/Key "start-drill-session")
+                      .onPressed (fn []
+                                   (.-value! session-started true)
+                                   nil)
+                      .child (m/Text "Start Drill"))]))))])
+        (let [semantic (theme/BreakdexSemanticTheme.of ctx)]
+          (m/ListView
+            .padding (screen-padding)
+            .children
+            [(ui/PageHeader
+               .title "Drill"
+               .subtitle "Rate the next due move and keep the loop moving."
+               .action (settings-action ctx))
+             (m/SizedBox .height theme/BreakdexSpacing.lg)
+             (m/Row
+               .children
+               [(ui/SessionChip .label "Again" .value (.-again session))
+                (ui/SessionChip .label "Hard" .value (.-hard session))
+                (ui/SessionChip .label "Good" .value (.-good session))
+                (ui/SessionChip .label "Easy" .value (.-easy session))])
+             (m/SizedBox .height theme/BreakdexSpacing.lg)
+             (ui/Panel
+               .tone theme/BreakdexSurfaceTone.emphasis
+               .raised true
+               .padding (m/EdgeInsets.all theme/BreakdexSpacing.md)
+               .child
+               (m/Column
+                 .crossAxisAlignment m/CrossAxisAlignment.start
+                 .children
+                 (vec
+                   (remove
+                     nil?
+                     [(ui/LevelPill .level (.-level ^d/MoveEntry current))
+                      (m/SizedBox .height theme/BreakdexSpacing.sm)
+                      (m/Text
+                        (.-name ^d/MoveEntry current)
+                        .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+                      (m/SizedBox .height theme/BreakdexSpacing.xs)
+                      (m/Text
+                        (if (.-isEmpty (.-category ^d/MoveEntry current))
+                          "Uncategorized"
+                          (.-category ^d/MoveEntry current))
+                        .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))
+                      (when (some? (.-videoPath ^d/MoveEntry current))
+                        (m/Column
+                          .crossAxisAlignment m/CrossAxisAlignment.start
+                          .children
+                          [(m/SizedBox .height theme/BreakdexSpacing.md)
+                           (move-video/MoveVideoPlayer
+                             .key (m/Key "drill-active-video")
+                             .videoPath (.-videoPath ^d/MoveEntry current))]))
+                      (m/SizedBox .height theme/BreakdexSpacing.md)
+                      (m/Text (.-notes ^d/MoveEntry current))
+                      (m/SizedBox .height theme/BreakdexSpacing.lg)
+                      (ui/LabeledValue
+                        .label "Focus score"
+                        .value (str (.-focusScore ^d/MoveEntry current)))
+                      (m/SizedBox .height theme/BreakdexSpacing.sm)
+                      (ui/LabeledValue
+                        .label "Accuracy"
+                        .value (str (.-accuracy session) "%"))]))))
+             (m/SizedBox .height theme/BreakdexSpacing.lg)
+             (m/Wrap
+               .spacing theme/BreakdexSpacing.sm
+               .runSpacing theme/BreakdexSpacing.sm
+               .children
+               (mapv
+                 (fn [rating]
+                   (m/SizedBox
+                     .width 160.0
+                     .child
+                     (m/FilledButton
+                       .style (m/FilledButton.styleFrom
+                                .backgroundColor (.colorForRating semantic rating)
+                                .foregroundColor m/Colors.white)
+                       .onPressed (fn []
+                                    (.rateMove current-store rating))
+                       .child (m/Text (d/ratingLabel rating)))))
+                 d/ReviewRating.values))]))))))
+
+(defn flow-screen []
+  (f/widget
+    :context ctx
+    :let [state (.-value (store/BreakdexScope.of ctx))
+          suggestions (d/flowSuggestions state)
+          categories (d/focusCategories state)
+          suggestion-children
+          (into
+            [(m/Text
+               "Suggested flow"
+               .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+             (m/SizedBox .height theme/BreakdexSpacing.md)]
+            (mapcat
+              (fn [suggestion]
+                [(ui/ActionTile
+                   .icon m/Icons.auto_awesome_outlined
+                   .label suggestion
+                   .onTap (fn [])
+                   .compact true)
+                 (m/SizedBox .height theme/BreakdexSpacing.sm)])
+              suggestions))
+          category-children
+          [(m/Text
+             "Focus areas"
+             .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (m/Wrap
+             .spacing theme/BreakdexSpacing.sm
+             .runSpacing theme/BreakdexSpacing.sm
+             .children
+             (if (zero? (.-length ^List categories))
+               [(ui/TagChip .label "No due categories")]
+               (mapv (fn [category]
+                       (ui/TagChip .label category))
+                 categories)))]
+          children
+          [(ui/PageHeader
+             .title "Flow"
+             .subtitle "Translate the current rotation into short combo prompts."
+             .action (settings-action ctx))
+           (m/SizedBox .height theme/BreakdexSpacing.sm)
+           (ui/WipBadge .compact true)
+           (m/SizedBox .height theme/BreakdexSpacing.lg)
+           (ui/Panel
+             .tone theme/BreakdexSurfaceTone.emphasis
+             .child
+             (m/Column
+               .crossAxisAlignment m/CrossAxisAlignment.start
+               .children suggestion-children))
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (ui/Panel
+             .child
+             (m/Column
+               .crossAxisAlignment m/CrossAxisAlignment.start
+               .children category-children))]]
+    (m/ListView
+      .padding (screen-padding)
+      .children children)))
+
+(defn lab-screen []
+  (f/widget
+    :context ctx
+    :let [state (.-value (store/BreakdexScope.of ctx))
+          due (d/dueMoves state)
+          categories (d/focusCategories state)]
+    (m/ListView
+      .padding (screen-padding)
+      .children
+      [(ui/PageHeader
+         .title "Lab"
+         .subtitle "A mobile-first scratchpad for focused experiments and next-step drills."
+         .action (settings-action ctx))
+       (m/SizedBox .height theme/BreakdexSpacing.sm)
+       (ui/WipBadge .compact true)
+       (m/SizedBox .height theme/BreakdexSpacing.md)
+       (m/Wrap
+         .spacing theme/BreakdexSpacing.md
+         .runSpacing theme/BreakdexSpacing.md
+         .children
+         [(ui/StatCard .label "Due" .value (str (.-length ^List due)))
+          (ui/StatCard .label "Focus" .value (str (.-length ^List categories)))])
+       (m/SizedBox .height theme/BreakdexSpacing.md)
+       (ui/Panel
+         .child
+         (m/Column
+           .crossAxisAlignment m/CrossAxisAlignment.start
+           .children
+           [(m/Text
+              "Work in progress"
+              .style (.-titleSmall (.-textTheme (m/Theme.of ctx))))
+            (m/SizedBox .height theme/BreakdexSpacing.xs)
+            (m/Text
+              "Use this space to queue experiments, weak links, and flow ideas without crowding the core review loop."
+              .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))]))
+       (m/SizedBox .height theme/BreakdexSpacing.md)
+       (ui/ActionTile
+         .icon m/Icons.science_outlined
+         .label "Capture an experiment prompt"
+         .onTap (fn []))
+       (m/SizedBox .height theme/BreakdexSpacing.sm)
+       (ui/ActionTile
+         .icon m/Icons.auto_awesome_outlined
+         .label "Queue a flow bridge"
+         .onTap (fn []))
+       (m/SizedBox .height theme/BreakdexSpacing.md)
+       (m/Wrap
+         .spacing theme/BreakdexSpacing.sm
+         .runSpacing theme/BreakdexSpacing.sm
+         .children
+         (if (zero? (.-length ^List categories))
+           [(ui/TagChip .label "No active focus categories")]
+           (mapv (fn [category]
+                   (ui/TagChip .label category))
+             categories)))])))
+
+(defn stats-screen []
+  (f/widget
+    :context ctx
+    :let [state (.-value (store/BreakdexScope.of ctx))
+          counts (d/moveCountsByLevel state)
+          categories (d/moveCountsByCategory state)
+          due (d/dueMoves state)]
+    (m/ListView
+      .padding (screen-padding)
+      .children
+      (into
+        [(ui/PageHeader
+           .title "Progress"
+           .subtitle "Track the mix, due load, and current review accuracy."
+           .action (settings-action ctx))
+         (m/SizedBox .height theme/BreakdexSpacing.sm)
+         (ui/WipBadge .compact true)
+         (m/SizedBox .height theme/BreakdexSpacing.lg)
+         (m/Wrap
+           .spacing theme/BreakdexSpacing.md
+           .runSpacing theme/BreakdexSpacing.md
+           .children
+           [(ui/StatCard .label "Total" .value (str (.-length ^List (.-moves state))))
+            (ui/StatCard .label "Due" .value (str (.-length ^List due)))
+            (ui/StatCard
+              .label "Mastery"
+              .value (str (or (get counts d/MoveLevel.mastery) 0)))
+            (ui/StatCard
+              .label "Accuracy"
+              .value (str (.-accuracy (.-reviewSession state)) "%"))])
+         (m/SizedBox .height theme/BreakdexSpacing.md)
+         (ui/Panel
+           .child
+           (m/Column
+             .crossAxisAlignment m/CrossAxisAlignment.start
+             .children
+             (into
+               [(m/Text
+                  "By level"
+                  .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+               (m/SizedBox .height theme/BreakdexSpacing.md)]
+               (mapcat
+                 (fn [level]
+                   [(ui/LabeledValue
+                      .label (d/levelLabel level)
+                      .value (str (or (get counts level) 0)))
+                    (m/SizedBox .height theme/BreakdexSpacing.sm)])
+                 d/MoveLevel.values))))
+         (m/SizedBox .height theme/BreakdexSpacing.md)
+         (ui/Panel
+           .child
+           (m/Column
+             .crossAxisAlignment m/CrossAxisAlignment.start
+             .children
+             (into
+               [(m/Text
+                  "Categories"
+                  .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+               (m/SizedBox .height theme/BreakdexSpacing.md)]
+               (mapcat
+                 (fn [^MapEntry entry]
+                   [(ui/LabeledValue
+                      .label (.-key entry)
+                      .value (str (.-value entry)))
+                    (m/SizedBox .height theme/BreakdexSpacing.sm)])
+                 (.-entries ^Map categories)))))]
+        []))))

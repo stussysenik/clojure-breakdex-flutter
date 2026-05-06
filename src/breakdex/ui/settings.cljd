@@ -1,0 +1,660 @@
+(ns breakdex.ui.settings
+  (:require ["package:flutter/material.dart" :as m]
+            ["package:cljd_clojuredart/breakdex/domain.dart" :as d]
+            ["package:cljd_clojuredart/breakdex/export.dart" :as export]
+            ["package:cljd_clojuredart/breakdex/store.dart" :as store]
+            ["package:cljd_clojuredart/breakdex/theme.dart" :as theme]
+            ["package:cljd_clojuredart/breakdex/ui.dart" :as ui]
+            [cljd.flutter :as f]))
+
+(defn open-settings [ctx]
+  (.push
+    (m/Navigator.of ctx)
+    (m/MaterialPageRoute
+      .builder (fn [_] (settings-page)))))
+
+(defn screen-padding []
+  (m/EdgeInsets.fromLTRB
+    theme/BreakdexSpacing.screenEdge
+    theme/BreakdexSpacing.lg
+    theme/BreakdexSpacing.screenEdge
+    (+ m/kBottomNavigationBarHeight theme/BreakdexSpacing.xl)))
+
+(defn settings-section [ctx ^String title subtitle child]
+  (m/Column
+    .crossAxisAlignment m/CrossAxisAlignment.start
+    .children
+    [(m/Text
+       (.toUpperCase title)
+       .style (.-labelSmall (.-textTheme (m/Theme.of ctx))))
+     (m/SizedBox .height theme/BreakdexSpacing.xs)
+     (m/Text
+       subtitle
+       .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))
+     (m/SizedBox .height theme/BreakdexSpacing.sm)
+     child]))
+
+(defn settings-panel
+  ([ctx title child]
+   (settings-panel ctx title nil child))
+  ([ctx title action child]
+   (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
+     (m/Container
+       .padding (m/EdgeInsets.all theme/BreakdexSpacing.md)
+       .decoration
+       (m/BoxDecoration
+         .color (.-surface color-scheme)
+         .borderRadius (m/BorderRadius.circular theme/BreakdexRadius.md)
+         .border (m/Border.all
+                   .color (. (.-outline color-scheme) withValues .alpha 0.18)))
+       .child
+       (m/Column
+         .crossAxisAlignment m/CrossAxisAlignment.start
+         .children
+         [(m/Row
+            .children
+            (if (nil? action)
+              [(m/Expanded
+                 .child
+                 (m/Text
+                   title
+                   .style (.copyWith
+                            (.-titleSmall (.-textTheme (m/Theme.of ctx)))
+                            .color (.-onSurface color-scheme)
+                            .fontWeight m/FontWeight.w700)))]
+              [(m/Expanded
+                 .child
+                 (m/Text
+                   title
+                   .style (.copyWith
+                            (.-titleSmall (.-textTheme (m/Theme.of ctx)))
+                            .color (.-onSurface color-scheme)
+                            .fontWeight m/FontWeight.w700)))
+               action]))
+          (m/SizedBox .height theme/BreakdexSpacing.sm)
+          child])))))
+
+(defn segmented-picker [ctx values selected label-of on-change]
+  (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
+    (m/Container
+      .padding (m/EdgeInsets.all 4)
+      .decoration
+      (m/BoxDecoration
+        .color (.-surfaceContainerHighest color-scheme)
+        .borderRadius (m/BorderRadius.circular theme/BreakdexRadius.sm))
+      .child
+      (m/Row
+        .children
+        (mapv
+          (fn [value]
+            (let [is-selected (= value selected)]
+              (m/Expanded
+                .child
+                (m/GestureDetector
+                  .onTap (fn []
+                           (on-change value)
+                           nil)
+                  .child
+                  (m/AnimatedContainer
+                    .duration theme/BreakdexMotion.fast
+                    .curve theme/BreakdexMotion.productive
+                    .padding (m/EdgeInsets.symmetric .vertical 10)
+                    .decoration
+                    (m/BoxDecoration
+                      .color (if is-selected
+                               (.-surface color-scheme)
+                               m/Colors.transparent)
+                      .borderRadius (m/BorderRadius.circular theme/BreakdexRadius.xs))
+                    .child
+                    (m/Center
+                      .child
+                      (m/Text
+                        (label-of value)
+                        .textAlign m/TextAlign.center
+                        .style (.copyWith
+                                 (.-bodySmall (.-textTheme (m/Theme.of ctx)))
+                                 .color (if is-selected
+                                          (.-onSurface color-scheme)
+                                          (.-secondary color-scheme))
+                                 .fontWeight (if is-selected
+                                               m/FontWeight.w600
+                                               m/FontWeight.w400)))))))))
+          values)))))
+
+(defn ^List dart-color-list [colors]
+  (. ^List (vec colors) #/(cast m/Color)))
+
+(defn accent-preset-colors []
+  [(m/Color 0xFF2362A2)
+   (m/Color 0xFF6929C4)
+   (m/Color 0xFF8A3FFC)
+   (m/Color 0xFFDA1E28)
+   (m/Color 0xFFFF6F00)
+   (m/Color 0xFF198038)
+   (m/Color 0xFF08BDBA)
+   (m/Color 0xFF33B1FF)
+   (m/Color 0xFFE040FB)
+   (m/Color 0xFFFF7EB6)
+   (m/Color 0xFFD4A017)
+   (m/Color 0xFFA2AAB4)])
+
+(defn review-state-preset-colors []
+  [(m/Color 0xFFC46F6F)
+   (m/Color 0xFFC4A84F)
+   (m/Color 0xFF9F8B5E)
+   (m/Color 0xFF6FAF6F)
+   (m/Color 0xFF5F9F8F)
+   (m/Color 0xFF6F90C4)
+   (m/Color 0xFF7C7FC2)
+   (m/Color 0xFF8E97A1)
+   (m/Color 0xFF756C63)
+   (m/Color 0xFF56616D)])
+
+(defn rating-preset-colors []
+  [(m/Color 0xFFDA1E28)
+   (m/Color 0xFFFF6F00)
+   (m/Color 0xFF8E6A00)
+   (m/Color 0xFFE040FB)
+   (m/Color 0xFF198038)
+   (m/Color 0xFF08BDBA)
+   (m/Color 0xFF2362A2)
+   (m/Color 0xFF6929C4)])
+
+(defn open-color-editor [ctx title subtitle ^m/Color initial-color presets on-selected]
+  (.then
+    (ui/showColorEditorDialog
+      ctx
+      .initialColor initial-color
+      .title title
+      .subtitle subtitle
+      .presets (dart-color-list presets))
+    (fn [^m/Color next-color]
+      (when (not (nil? next-color))
+        (on-selected next-color))
+      nil)))
+
+(defn color-setting-tile [title ^m/Color color on-tap]
+  (ui/ColorSettingTile
+    .title title
+    .subtitle (ui/formatColorHex color)
+    .color color
+    .onTap on-tap))
+
+(defn move-level-color [^d/AppearancePreferences appearance level]
+  (cond
+    (= level d/MoveLevel.newMove) (m/Color (.-stateNewColorValue appearance))
+    (= level d/MoveLevel.learning) (m/Color (.-stateLearningColorValue appearance))
+    (= level d/MoveLevel.review) (m/Color (.-stateReviewColorValue appearance))
+    (= level d/MoveLevel.mastery) (m/Color (.-stateMasteryColorValue appearance))
+    :else (m/Color d/defaultStateNewColorValue)))
+
+(defn rating-color [^d/AppearancePreferences appearance rating]
+  (cond
+    (= rating d/ReviewRating.again) (m/Color (.-actionAgainColorValue appearance))
+    (= rating d/ReviewRating.hard) (m/Color (.-actionHardColorValue appearance))
+    (= rating d/ReviewRating.good) (m/Color (.-actionGoodColorValue appearance))
+    (= rating d/ReviewRating.easy) (m/Color (.-actionEasyColorValue appearance))
+    :else (m/Color d/defaultActionAgainColorValue)))
+
+(defn color-swatch [ctx ^m/Color color]
+  (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
+    (m/Container
+      .width 18
+      .height 18
+      .decoration
+      (m/BoxDecoration
+        .color color
+        .borderRadius (m/BorderRadius.circular 6)
+        .border (m/Border.all
+                  .color (. (.-outline color-scheme) withValues .alpha 0.14))))))
+
+(defn color-row-trailing [ctx hex on-color-tap]
+  (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
+    (m/Row
+      .mainAxisSize m/MainAxisSize.min
+      .children
+      [(m/Text
+         hex
+         .style (.copyWith
+                  (.-labelLarge (.-textTheme (m/Theme.of ctx)))
+                  .color (.-secondary color-scheme)
+                  .fontWeight m/FontWeight.w600))
+       (m/SizedBox .width theme/BreakdexSpacing.sm)
+       (m/GestureDetector
+         .onTap on-color-tap
+         .behavior m/HitTestBehavior.opaque
+         .child
+         (m/Icon
+           m/Icons.palette_outlined
+           .size 18
+           .color (.-secondary color-scheme)))])))
+
+(defn confirm-reset [^m/BuildContext ctx ^store/BreakdexStore current-store]
+  (.then
+    (m/showDialog
+      .context ctx
+      .builder
+      (fn [dialog-ctx]
+        (m/AlertDialog
+          .title (m/Text "Reset local data?")
+          .content (m/Text
+                     "This restores the seeded Breakdex library and clears your current local progress.")
+          .actions
+          [(m/TextButton
+             .onPressed (fn []
+                          (.pop (m/Navigator.of dialog-ctx) false)
+                          nil)
+             .child (m/Text "Cancel"))
+           (m/FilledButton
+             .onPressed (fn []
+                          (.pop (m/Navigator.of dialog-ctx) true)
+                          nil)
+             .child (m/Text "Reset"))])))
+    (fn [should-reset]
+      (when (and (= true should-reset) (.-mounted ctx))
+        (.resetToSeed current-store)
+        (.showSnackBar
+          (m/ScaffoldMessenger.of ctx)
+          (m/SnackBar
+            .content (m/Text "Breakdex library reset on this device."))))
+      nil)))
+
+(defn reset-inline-action [label on-tap]
+  (m/Align
+    .alignment m/Alignment.centerRight
+    .child
+    (m/TextButton
+      .onPressed (fn []
+                   (on-tap)
+                   nil)
+      .child (m/Text label))))
+
+(defn back-link [ctx]
+  (m/Semantics
+    .identifier "settings-back"
+    .label "Back"
+    .button true
+    .child
+    (m/GestureDetector
+      .behavior m/HitTestBehavior.opaque
+      .onTap (fn []
+               (.pop (m/Navigator.of ctx))
+               nil)
+      .child
+      (m/Padding
+        .padding (m/EdgeInsets.symmetric .vertical theme/BreakdexSpacing.xs)
+        .child
+        (m/Row
+          .children
+          [(m/Icon
+             m/Icons.chevron_left
+             .color (.-secondary (.-colorScheme (m/Theme.of ctx)))
+             .size 20)
+           (m/Text
+             "Back"
+             .style (.copyWith
+                      (.-bodyMedium (.-textTheme (m/Theme.of ctx)))
+                      .color (.-secondary (.-colorScheme (m/Theme.of ctx)))))])))))
+
+(defn accent-settings-block [ctx ^store/BreakdexStore current-store ^d/AppearancePreferences appearance]
+  (settings-panel
+    ctx
+    "Accent"
+    (m/TextButton
+      .onPressed (fn []
+                   (.resetCustomAccentColorValue current-store)
+                   nil)
+      .child (m/Text "Reset"))
+    (color-setting-tile
+      "Accent Color"
+      (m/Color (.-accentColorValue appearance))
+      (fn []
+        (open-color-editor
+          ctx
+          "Accent Color"
+          "Choose any accent color for the app chrome."
+          (m/Color (.-accentColorValue appearance))
+          (accent-preset-colors)
+          (fn [^m/Color next-color]
+            (.setCustomAccentColorValue
+              current-store
+              (.toARGB32 next-color))))))))
+
+(defn learning-state-settings-list [ctx ^store/BreakdexStore current-store ^d/AppearancePreferences appearance]
+  (ui/SettingsListGroup
+    .children
+    [(ui/SettingsListRow
+         .leading (color-swatch ctx (move-level-color appearance d/MoveLevel.newMove))
+         .title (d/levelLabel d/MoveLevel.newMove)
+         .trailing (color-row-trailing
+                     ctx
+                     (ui/formatColorHex (move-level-color appearance d/MoveLevel.newMove))
+                     (fn []
+                       (open-color-editor
+                         ctx
+                         "New Move Color"
+                         "Choose any color for NEW."
+                         (move-level-color appearance d/MoveLevel.newMove)
+                         (review-state-preset-colors)
+                         (fn [^m/Color next-color]
+                           (.setMoveLevelColorOverrideValue
+                             current-store
+                             d/MoveLevel.newMove
+                             (.toARGB32 next-color))))))
+         .onTap (fn []
+                  nil))
+     (ui/SettingsListRow
+         .leading (color-swatch ctx (move-level-color appearance d/MoveLevel.learning))
+         .title (d/levelLabel d/MoveLevel.learning)
+         .trailing (color-row-trailing
+                     ctx
+                     (ui/formatColorHex (move-level-color appearance d/MoveLevel.learning))
+                     (fn []
+                       (open-color-editor
+                         ctx
+                         "Learning Color"
+                         "Choose any color for LEARNING."
+                         (move-level-color appearance d/MoveLevel.learning)
+                         (review-state-preset-colors)
+                         (fn [^m/Color next-color]
+                           (.setMoveLevelColorOverrideValue
+                             current-store
+                             d/MoveLevel.learning
+                             (.toARGB32 next-color))))))
+         .onTap (fn []
+                  nil))
+     (ui/SettingsListRow
+         .leading (color-swatch ctx (move-level-color appearance d/MoveLevel.review))
+         .title (d/levelLabel d/MoveLevel.review)
+         .trailing (color-row-trailing
+                     ctx
+                     (ui/formatColorHex (move-level-color appearance d/MoveLevel.review))
+                     (fn []
+                       (open-color-editor
+                         ctx
+                         "Review Color"
+                         "Choose any color for REVIEW."
+                         (move-level-color appearance d/MoveLevel.review)
+                         (review-state-preset-colors)
+                         (fn [^m/Color next-color]
+                           (.setMoveLevelColorOverrideValue
+                             current-store
+                             d/MoveLevel.review
+                             (.toARGB32 next-color))))))
+         .onTap (fn []
+                  nil))
+     (ui/SettingsListRow
+         .leading (color-swatch ctx (move-level-color appearance d/MoveLevel.mastery))
+         .title (d/levelLabel d/MoveLevel.mastery)
+         .trailing (color-row-trailing
+                     ctx
+                     (ui/formatColorHex (move-level-color appearance d/MoveLevel.mastery))
+                     (fn []
+                       (open-color-editor
+                         ctx
+                         "Mastery Color"
+                         "Choose any color for MASTERY."
+                         (move-level-color appearance d/MoveLevel.mastery)
+                         (review-state-preset-colors)
+                         (fn [^m/Color next-color]
+                           (.setMoveLevelColorOverrideValue
+                             current-store
+                             d/MoveLevel.mastery
+                             (.toARGB32 next-color))))))
+         .onTap (fn []
+                  nil))]))
+
+(defn review-action-settings-block [ctx ^store/BreakdexStore current-store ^d/AppearancePreferences appearance]
+  (settings-panel
+    ctx
+    "Ratings"
+    (m/TextButton
+      .onPressed (fn []
+                   (.resetRatingColorOverrides current-store)
+                   nil)
+      .child (m/Text "Reset"))
+    (m/Column
+      .children
+      [(ui/ColorSettingTile
+         .title (d/ratingLabel d/ReviewRating.again)
+         .subtitle (ui/formatColorHex (rating-color appearance d/ReviewRating.again))
+         .color (rating-color appearance d/ReviewRating.again)
+         .leading (m/Icon m/Icons.close_rounded .size 18 .color (rating-color appearance d/ReviewRating.again))
+         .onTap (fn []
+                  (open-color-editor
+                    ctx
+                    "Again Button Color"
+                    "Choose any color for the AGAIN rating button."
+                    (rating-color appearance d/ReviewRating.again)
+                    (rating-preset-colors)
+                    (fn [^m/Color next-color]
+                      (.setRatingColorOverrideValue
+                        current-store
+                        d/ReviewRating.again
+                        (.toARGB32 next-color))))))
+       (m/SizedBox .height 12)
+       (ui/ColorSettingTile
+         .title (d/ratingLabel d/ReviewRating.hard)
+         .subtitle (ui/formatColorHex (rating-color appearance d/ReviewRating.hard))
+         .color (rating-color appearance d/ReviewRating.hard)
+         .leading (m/Icon m/Icons.remove_rounded .size 18 .color (rating-color appearance d/ReviewRating.hard))
+         .onTap (fn []
+                  (open-color-editor
+                    ctx
+                    "Hard Button Color"
+                    "Choose any color for the HARD rating button."
+                    (rating-color appearance d/ReviewRating.hard)
+                    (rating-preset-colors)
+                    (fn [^m/Color next-color]
+                      (.setRatingColorOverrideValue
+                        current-store
+                        d/ReviewRating.hard
+                        (.toARGB32 next-color))))))
+       (m/SizedBox .height 12)
+       (ui/ColorSettingTile
+         .title (d/ratingLabel d/ReviewRating.good)
+         .subtitle (ui/formatColorHex (rating-color appearance d/ReviewRating.good))
+         .color (rating-color appearance d/ReviewRating.good)
+         .leading (m/Icon m/Icons.check_rounded .size 18 .color (rating-color appearance d/ReviewRating.good))
+         .onTap (fn []
+                  (open-color-editor
+                    ctx
+                    "Good Button Color"
+                    "Choose any color for the GOOD rating button."
+                    (rating-color appearance d/ReviewRating.good)
+                    (rating-preset-colors)
+                    (fn [^m/Color next-color]
+                      (.setRatingColorOverrideValue
+                        current-store
+                        d/ReviewRating.good
+                        (.toARGB32 next-color))))))
+       (m/SizedBox .height 12)
+       (ui/ColorSettingTile
+         .title (d/ratingLabel d/ReviewRating.easy)
+         .subtitle (ui/formatColorHex (rating-color appearance d/ReviewRating.easy))
+         .color (rating-color appearance d/ReviewRating.easy)
+         .leading (m/Icon m/Icons.star_rounded .size 18 .color (rating-color appearance d/ReviewRating.easy))
+         .onTap (fn []
+                  (open-color-editor
+                    ctx
+                    "Easy Button Color"
+                    "Choose any color for the EASY rating button."
+                    (rating-color appearance d/ReviewRating.easy)
+                    (rating-preset-colors)
+                    (fn [^m/Color next-color]
+                      (.setRatingColorOverrideValue
+                        current-store
+                        d/ReviewRating.easy
+                        (.toARGB32 next-color))))))])))
+
+(defn appearance-section-widget [ctx ^store/BreakdexStore current-store ^d/AppearancePreferences appearance]
+  (settings-section
+    ctx
+    "Appearance"
+    "Standardized controls for theme, typography, and naming."
+    (m/LayoutBuilder
+      .builder
+      (fn [_ ^m/BoxConstraints constraints]
+        (let [max-width (.-maxWidth constraints)
+              is-two-column (>= max-width 640)
+              panel-width (if is-two-column
+                            (/ (- max-width theme/BreakdexSpacing.md) 2)
+                            max-width)]
+          (m/Wrap
+            .spacing theme/BreakdexSpacing.md
+            .runSpacing theme/BreakdexSpacing.md
+            .children
+            [(m/SizedBox
+               .width panel-width
+               .child
+               (settings-panel
+                 ctx
+                 "Viewing"
+                 (segmented-picker
+                   ctx
+                   d/ViewingMode.values
+                   (.-viewingMode appearance)
+                   d/viewingModeLabel
+                   (fn [value]
+                     (.setViewingModeValue current-store value)))))
+             (m/SizedBox
+               .width panel-width
+               .child
+               (settings-panel
+                 ctx
+                 "Theme"
+                 (segmented-picker
+                   ctx
+                   d/ThemeSetting.values
+                   (.-themeSetting appearance)
+                   d/themeSettingLabel
+                   (fn [value]
+                     (.setThemeSettingValue current-store value)))))
+             (m/SizedBox
+               .width panel-width
+               .child
+               (settings-panel
+                 ctx
+                 "Font"
+                 (m/Wrap
+                   .spacing theme/BreakdexSpacing.sm
+                   .runSpacing theme/BreakdexSpacing.sm
+                   .children
+                   (mapv
+                     (fn [family]
+                       (let [is-selected (= family (.-fontFamily appearance))
+                             color-scheme (.-colorScheme (m/Theme.of ctx))]
+                         (m/ChoiceChip
+                           .label (m/Text (d/fontFamilyLabel family))
+                           .selected is-selected
+                           .selectedColor (.-primary color-scheme)
+                           .backgroundColor (.-surfaceContainerHighest color-scheme)
+                           .side (m/BorderSide
+                                   .color (if is-selected
+                                            (.-primary color-scheme)
+                                            (. (.-outline color-scheme) withValues .alpha 0.45)))
+                           .shape (m/RoundedRectangleBorder
+                                    .borderRadius (m/BorderRadius.circular theme/BreakdexRadius.sm))
+                           .showCheckmark false
+                           .labelStyle (.copyWith
+                                        (.-labelLarge (.-textTheme (m/Theme.of ctx)))
+                                        .color (if is-selected
+                                                 m/Colors.white
+                                                 (.-onSurface color-scheme))
+                                        .fontWeight (if is-selected
+                                                      m/FontWeight.w600
+                                                      m/FontWeight.w400))
+                           .onSelected (fn [_]
+                                         (.setFontFamilyValue current-store family)
+                                         nil))))
+                     d/AppFontFamily.values))))]))))))
+
+(defn review-section-widget [ctx ^store/BreakdexStore current-store ^d/AppearancePreferences appearance]
+  (settings-section
+    ctx
+    "Review"
+    "Quiet playback, first-look card details, and review states."
+    (settings-panel
+      ctx
+      "Cards & States"
+      (m/TextButton
+        .onPressed (fn []
+                     (.resetMoveLevelColorOverrides current-store)
+                     nil)
+        .child (m/Text "Reset"))
+      (m/Column
+        .crossAxisAlignment m/CrossAxisAlignment.start
+        .children
+        [(m/Text
+           "State Names & Colors"
+           .style (.copyWith
+                    (.-labelLarge (.-textTheme (m/Theme.of ctx)))
+                    .color (.-secondary (.-colorScheme (m/Theme.of ctx)))
+                    .fontWeight m/FontWeight.w600))
+         (m/SizedBox .height theme/BreakdexSpacing.xs)
+         (learning-state-settings-list ctx current-store appearance)]))))
+
+(defn colors-section-widget [ctx ^store/BreakdexStore current-store ^d/AppearancePreferences appearance]
+  (settings-section
+    ctx
+    "Colors"
+    "Accent and grading colors."
+    (m/Column
+      .children
+      [(accent-settings-block ctx current-store appearance)
+       (m/SizedBox .height theme/BreakdexSpacing.md)
+       (review-action-settings-block ctx current-store appearance)])))
+
+(defn data-section-widget [ctx ^store/BreakdexStore current-store]
+  (settings-section
+    ctx
+    "Data"
+    "Backups, imports, and destructive actions."
+    (settings-panel
+      ctx
+      "Backup & Reset"
+      (m/Column
+        .children
+        [(ui/ActionTile
+           .key (m/Key "export-backup")
+           .icon m/Icons.file_download_outlined
+           .label "Export Backup"
+           .onTap (fn []
+                    (export/showExportDialog ctx current-store)
+                    nil))
+         (m/SizedBox .height theme/BreakdexSpacing.sm)
+         (ui/ActionTile
+           .key (m/Key "reset-local-data")
+           .icon m/Icons.delete_forever_outlined
+           .label "Reset Local Data"
+           .onTap (fn []
+                    (confirm-reset ctx current-store)
+                    nil))]))))
+
+(defn settings-screen []
+  (f/widget
+    :context ctx
+    :let [current-store (store/BreakdexScope.of ctx)
+          state (.-value current-store)
+          appearance (.-appearance state)]
+    (m/ListView
+      .padding (screen-padding)
+      .children
+      [(back-link ctx)
+       (m/SizedBox .height theme/BreakdexSpacing.lg)
+       (ui/PageHeader
+         .title "Settings"
+         .subtitle "Standardized controls for theme, typography, and naming.")
+       (m/SizedBox .height theme/BreakdexSpacing.lg)
+       (appearance-section-widget ctx current-store appearance)
+       (m/SizedBox .height theme/BreakdexSpacing.xl)
+       (review-section-widget ctx current-store appearance)
+       (m/SizedBox .height theme/BreakdexSpacing.xl)
+       (colors-section-widget ctx current-store appearance)
+       (m/SizedBox .height theme/BreakdexSpacing.xl)
+       (data-section-widget ctx current-store)])))
+
+(defn settings-page []
+  (m/Scaffold
+    .body (m/SafeArea
+            .child (settings-screen))))

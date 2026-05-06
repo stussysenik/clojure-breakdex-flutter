@@ -325,6 +325,7 @@ ThemeData buildBreakdexTheme({
   return ThemeData(
     brightness: brightness,
     useMaterial3: true,
+    fontFamily: spec.fontFamily,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: spec.background,
     canvasColor: spec.background,
@@ -506,20 +507,26 @@ TextTheme _textTheme(
   }
 
   return TextTheme(
-    headlineLarge: style(32, FontWeight.w700),
-    headlineMedium: style(24, FontWeight.w600),
-    headlineSmall: style(20, FontWeight.w500),
-    titleLarge: style(20, FontWeight.w700),
+    headlineLarge: style(30, FontWeight.w700, height: 36 / 30),
+    headlineMedium: style(24, FontWeight.w600, height: 30 / 24),
+    headlineSmall: style(20, FontWeight.w600, height: 26 / 20),
+    titleLarge: style(30, FontWeight.w700, height: 36 / 30),
     titleMedium: style(16, FontWeight.w600),
-    titleSmall: style(14, FontWeight.w700),
-    bodyLarge: style(16, FontWeight.w400),
-    bodyMedium: style(16, FontWeight.w400),
-    bodySmall: style(14, FontWeight.w400, color: secondaryColor),
+    titleSmall: style(20, FontWeight.w600, height: 26 / 20),
+    bodyLarge: style(16, FontWeight.w400, height: 24 / 16),
+    bodyMedium: style(16, FontWeight.w400, height: 24 / 16),
+    bodySmall: style(
+      14,
+      FontWeight.w400,
+      height: 20 / 14,
+      color: secondaryColor,
+    ),
     labelLarge: style(12, FontWeight.w600, color: secondaryColor),
     labelSmall: style(
       12,
       FontWeight.w600,
-      letterSpacing: 2,
+      height: 16 / 12,
+      letterSpacing: 1.2,
       color: secondaryColor,
     ),
   );

@@ -1,0 +1,369 @@
+(ns breakdex.ui.detail
+  (:require ["package:flutter/material.dart" :as m]
+            ["package:cljd_clojuredart/breakdex/combo_editor.dart" :as combo-editor]
+            ["package:cljd_clojuredart/breakdex/domain.dart" :as d]
+            ["package:cljd_clojuredart/breakdex/move_video.dart" :as move-video]
+            ["package:cljd_clojuredart/breakdex/store.dart" :as store]
+            ["package:cljd_clojuredart/breakdex/theme.dart" :as theme]
+            ["package:cljd_clojuredart/breakdex/ui.dart" :as ui]
+            [cljd.flutter :as f]))
+
+(defn open-move-editor
+  ([ctx]
+   (open-move-editor ctx nil))
+  ([ctx move]
+   (m/showModalBottomSheet
+     .context ctx
+     .isScrollControlled true
+     .useSafeArea true
+     .builder (fn [_] (move-editor-sheet move)))))
+
+(defn confirm-delete-move [^m/BuildContext ctx ^store/BreakdexStore current-store ^d/MoveEntry move]
+  (.then
+    (m/showDialog
+      .context ctx
+      .builder
+      (fn [dialog-ctx]
+        (m/AlertDialog
+          .title (m/Text "Delete move?")
+          .content (m/Text
+                     (str "This removes " (.-name ^d/MoveEntry move)
+                          " from the local library on this device."))
+          .actions
+          [(m/TextButton
+             .onPressed (fn []
+                          (.pop (m/Navigator.of dialog-ctx) false)
+                          nil)
+             .child (m/Text "Cancel"))
+           (m/FilledButton
+             .onPressed (fn []
+                          (.pop (m/Navigator.of dialog-ctx) true)
+                          nil)
+             .child (m/Text "Delete"))])))
+    (fn [should-delete]
+      (when (and (= true should-delete) (.-mounted ctx))
+        (let [messenger (m/ScaffoldMessenger.of ctx)
+              navigator (m/Navigator.of ctx)]
+          (.deleteMoveEntry current-store (.-id ^d/MoveEntry move))
+          (.pop navigator)
+          (.showSnackBar
+            messenger
+            (m/SnackBar
+              .content (m/Text
+                         (str (.-name ^d/MoveEntry move)
+                              " removed from this device."))))))
+      nil)))
+
+(defn move-detail-page [move-id]
+  (f/widget
+    :context ctx
+    :let [current-store (store/BreakdexScope.of ctx)
+          state (.-value current-store)
+          move (some (fn [^d/MoveEntry entry]
+                       (when (= (.-id entry) move-id)
+                         entry))
+                 (.-moves state))
+          detail-children
+          (when move
+            (vec
+              (remove
+                nil?
+                [(when (some? (.-videoPath ^d/MoveEntry move))
+                   (ui/Panel
+                     .padding (m/EdgeInsets.all theme/BreakdexSpacing.md)
+                     .child
+                     (m/Column
+                       .crossAxisAlignment m/CrossAxisAlignment.start
+                       .children
+                       [(m/Text
+                          "Video"
+                          .style (.-titleMedium (.-textTheme (m/Theme.of ctx))))
+                        (m/SizedBox .height theme/BreakdexSpacing.sm)
+                        (move-video/MoveVideoPlayer
+                          .key (m/Key "move-detail-video")
+                          .videoPath (.-videoPath ^d/MoveEntry move))])))
+                 (ui/Panel
+                   .tone theme/BreakdexSurfaceTone.emphasis
+                   .child
+                   (m/Column
+                     .crossAxisAlignment m/CrossAxisAlignment.start
+                     .children
+                     [(m/Semantics
+                        .identifier "move-detail-state-pill"
+                        .child (ui/LevelPill .level (.-level ^d/MoveEntry move)))
+                      (m/SizedBox .height theme/BreakdexSpacing.md)
+                      (m/Text
+                        (if (.-isEmpty (.-category ^d/MoveEntry move))
+                          "Uncategorized"
+                          (.-category ^d/MoveEntry move))
+                        .style (.-titleMedium (.-textTheme (m/Theme.of ctx))))
+                      (m/SizedBox .height theme/BreakdexSpacing.md)
+                      (m/Text (.-notes ^d/MoveEntry move))
+                      (m/SizedBox .height theme/BreakdexSpacing.md)
+                      (ui/LabeledValue
+                        .label "Focus score"
+                        .value (str (.-focusScore ^d/MoveEntry move)))]))
+                 (m/SizedBox .height theme/BreakdexSpacing.md)
+                 (ui/Panel
+                   .child
+                   (m/Wrap
+                     .spacing theme/BreakdexSpacing.sm
+                     .runSpacing theme/BreakdexSpacing.sm
+                     .children
+                     (mapv
+                       (fn [level]
+                         (m/ChoiceChip
+                           .selected (= (.-level ^d/MoveEntry move) level)
+                           .label (m/Text (d/levelLabel level))
+                           .onSelected (fn [_]
+                                         (.updateMove current-store (.-id ^d/MoveEntry move) level)
+                                         nil)))
+                       d/MoveLevel.values)))])))]
+    (if (nil? move)
+      (m/Scaffold
+        .body (m/SafeArea
+                .child (m/Center
+                         .child (m/Text "Move not found"))))
+      (m/Scaffold
+        .appBar
+        (m/AppBar
+          .title (m/Text (.-name ^d/MoveEntry move))
+          .actions
+          [(m/Semantics
+             .identifier "edit-move-button"
+             .child
+             (m/IconButton
+               .tooltip "Edit move"
+               .onPressed (fn []
+                            (open-move-editor ctx move)
+                            nil)
+               .icon (m/Icon m/Icons.edit_outlined)))
+           (m/Semantics
+             .identifier "delete-move-button"
+             .child
+             (m/IconButton
+               .tooltip "Delete move"
+               .onPressed (fn []
+                            (confirm-delete-move ctx current-store move)
+                            nil)
+               .icon (m/Icon m/Icons.delete_outline)))])
+        .body
+        (m/ListView
+          .padding (m/EdgeInsets.fromLTRB
+                     theme/BreakdexSpacing.screenEdge
+                     theme/BreakdexSpacing.lg
+                     theme/BreakdexSpacing.screenEdge
+                     theme/BreakdexSpacing.xl)
+          .children detail-children)))))
+
+(defn combo-detail-page [combo-id]
+  (f/widget
+    :context ctx
+    :managed [active-index (m/ValueNotifier 0)]
+    :watch [selected-step active-index]
+    :let [current-store (store/BreakdexScope.of ctx)
+          state (.-value current-store)
+          combo (some (fn [^d/ComboEntry entry]
+                        (when (= (.-id entry) combo-id)
+                          entry))
+                  (.-combos state))
+          step-moves (if combo
+                       (d/comboStepMoves state combo)
+                       [])
+          safe-index (if (zero? (.-length ^List step-moves))
+                       0
+                       (min selected-step (dec (.-length ^List step-moves))))
+          current-step (when (pos? (.-length ^List step-moves))
+                         (nth step-moves safe-index))]
+    (if (nil? combo)
+      (m/Scaffold
+        .body (m/SafeArea
+                .child (m/Center
+                         .child (m/Text "Combo not found"))))
+      (m/Scaffold
+        .appBar
+        (m/AppBar
+          .title (m/Text "Combo")
+          .actions
+          [(m/IconButton
+             .tooltip "Edit combo"
+             .onPressed (fn []
+                          (combo-editor/showExistingComboEditorSheet
+                            ctx
+                            current-store
+                            combo)
+                          nil)
+             .icon (m/Icon m/Icons.edit_outlined))
+           (m/IconButton
+             .tooltip "Delete combo"
+             .onPressed (fn []
+                          (combo-editor/confirmDeleteCombo
+                            ctx
+                            current-store
+                            combo)
+                          nil)
+             .icon (m/Icon m/Icons.delete_outline))])
+        .body
+        (m/ListView
+          .padding (m/EdgeInsets.fromLTRB
+                     theme/BreakdexSpacing.screenEdge
+                     theme/BreakdexSpacing.lg
+                     theme/BreakdexSpacing.screenEdge
+                     theme/BreakdexSpacing.xl)
+          .children
+          [(ui/Panel
+             .tone theme/BreakdexSurfaceTone.emphasis
+             .child
+             (m/Column
+               .crossAxisAlignment m/CrossAxisAlignment.start
+               .children
+               [(ui/LevelPill .level (.-level ^d/ComboEntry combo))
+                (m/SizedBox .height theme/BreakdexSpacing.md)
+                (m/Text
+                  (.-name ^d/ComboEntry combo)
+                  .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+                (m/SizedBox .height theme/BreakdexSpacing.sm)
+                (m/Text (.-notes ^d/ComboEntry combo))
+                (m/SizedBox .height theme/BreakdexSpacing.md)
+                (ui/LabeledValue
+                  .label "Steps"
+                  .value (str (.-length ^List (.-moveIds ^d/ComboEntry combo))))
+                (m/SizedBox .height theme/BreakdexSpacing.sm)
+                (ui/LabeledValue
+                  .label "Focus score"
+                  .value (str (.-focusScore ^d/ComboEntry combo)))]))
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (ui/Panel
+             .child
+             (m/Column
+               .crossAxisAlignment m/CrossAxisAlignment.start
+               .children
+               [(m/Text
+                  "Sequence"
+                  .style (.-titleMedium (.-textTheme (m/Theme.of ctx))))
+                (m/SizedBox .height theme/BreakdexSpacing.sm)
+                (if (zero? (.-length ^List step-moves))
+                  (m/Text "No linked moves are available for this combo yet.")
+                  (m/Wrap
+                    .spacing theme/BreakdexSpacing.sm
+                    .runSpacing theme/BreakdexSpacing.sm
+                    .children
+                    (map-indexed
+                      (fn [idx ^d/MoveEntry move]
+                        (m/ChoiceChip
+                          .selected (= idx safe-index)
+                          .label (m/Text (.-name move))
+                          .onSelected (fn [_]
+                                        (.-value! active-index idx)
+                                        nil)))
+                      step-moves)))
+                (if current-step
+                  (m/Column
+                    .crossAxisAlignment m/CrossAxisAlignment.start
+                    .children
+                    (vec
+                      (remove
+                        nil?
+                        [(m/SizedBox .height theme/BreakdexSpacing.md)
+                         (when (some? (.-videoPath ^d/MoveEntry current-step))
+                           (m/Column
+                             .crossAxisAlignment m/CrossAxisAlignment.start
+                             .children
+                             [(move-video/MoveVideoPlayer
+                                .key (m/Key "combo-step-video")
+                                .videoPath (.-videoPath ^d/MoveEntry current-step))
+                              (m/SizedBox .height theme/BreakdexSpacing.md)]))
+                         (m/Text
+                           (.-name ^d/MoveEntry current-step)
+                           .style (.-titleSmall (.-textTheme (m/Theme.of ctx))))
+                         (m/SizedBox .height theme/BreakdexSpacing.xs)
+                         (m/Text
+                           (if (.-isEmpty (.-category ^d/MoveEntry current-step))
+                             "Uncategorized"
+                             (.-category ^d/MoveEntry current-step))
+                           .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))
+                         (m/SizedBox .height theme/BreakdexSpacing.sm)
+                         (m/Text (.-notes ^d/MoveEntry current-step))])))
+                  (m/SizedBox .width 0 .height 0))]))])))))
+
+(defn open-move-detail [ctx move-id]
+  (.push
+    (m/Navigator.of ctx)
+    (m/MaterialPageRoute
+      .builder (fn [_] (move-detail-page move-id)))))
+
+(defn open-combo-detail [ctx combo-id]
+  (.push
+    (m/Navigator.of ctx)
+    (m/MaterialPageRoute
+      .builder (fn [_] (combo-detail-page combo-id)))))
+
+(defn move-editor-sheet [move]
+  (f/widget
+    :context ctx
+    :managed [name-value (m/ValueNotifier (if (nil? move) "" (.-name ^d/MoveEntry move)))
+              category-value (m/ValueNotifier (if (nil? move) "" (.-category ^d/MoveEntry move)))
+              notes-value (m/ValueNotifier (if (nil? move) "" (.-notes ^d/MoveEntry move)))]
+    :let [current-store (store/BreakdexScope.of ctx)
+          insets (.-bottom (.-viewInsets (m/MediaQuery.of ctx)))
+          is-editing (some? move)]
+    (m/Padding
+      .padding (m/EdgeInsets.fromLTRB
+                 theme/BreakdexSpacing.screenEdge
+                 theme/BreakdexSpacing.md
+                 theme/BreakdexSpacing.screenEdge
+                 (+ theme/BreakdexSpacing.md insets))
+      .child
+      (ui/Panel
+        .child
+        (m/Column
+          .mainAxisSize m/MainAxisSize.min
+          .crossAxisAlignment m/CrossAxisAlignment.start
+          .children
+          [(m/Text
+             (if is-editing "Edit Move" "New Move")
+             .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (m/TextFormField
+             .key (m/Key "move-name-field")
+             .initialValue (.-value name-value)
+             .autofocus true
+             .decoration (m/InputDecoration .labelText "Name")
+             .onChanged (fn [value]
+                          (.-value! name-value value)
+                          nil))
+           (m/SizedBox .height theme/BreakdexSpacing.sm)
+           (m/TextFormField
+             .key (m/Key "move-category-field")
+             .initialValue (.-value category-value)
+             .decoration (m/InputDecoration .labelText "Category")
+             .onChanged (fn [value]
+                          (.-value! category-value value)
+                          nil))
+           (m/SizedBox .height theme/BreakdexSpacing.sm)
+           (m/TextFormField
+             .key (m/Key "move-notes-field")
+             .initialValue (.-value notes-value)
+             .maxLines 3
+             .decoration (m/InputDecoration .labelText "Notes")
+             .onChanged (fn [value]
+                          (.-value! notes-value value)
+                          nil))
+           (m/SizedBox .height theme/BreakdexSpacing.md)
+           (m/FilledButton
+             .key (m/Key (if is-editing "save-move-changes" "save-new-move"))
+             .onPressed
+             (fn []
+               (if (nil? move)
+                 (.addMoveEntry current-store
+                   .name (.-value name-value)
+                   .category (.-value category-value)
+                   .notes (.-value notes-value))
+                 (.editMoveEntry current-store
+                   .moveId (.-id ^d/MoveEntry move)
+                   .name (.-value name-value)
+                   .category (.-value category-value)
+                   .notes (.-value notes-value)))
+               (.pop (m/Navigator.of ctx))
+               nil)
+             .child (m/Text (if is-editing "Save Changes" "Save Move")))])))))

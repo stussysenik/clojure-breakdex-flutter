@@ -9,8 +9,11 @@
 (defn dart-map? [value]
   (instance? dart:core/Map value))
 
-(defn dart-list [xs]
+(defn ^List dart-list [xs]
   (. ^List (vec xs) #/(cast dynamic)))
+
+(defn ^List dart-string-list [xs]
+  (. ^List (vec xs) #/(cast String)))
 
 (defn move-level-name [level]
   (cond
@@ -59,7 +62,64 @@
     (= preset d/AccentPreset.neutral) "neutral"
     :else "blue"))
 
-(defn move->snapshot [move]
+(defn accent-preset-color-value [preset]
+  (cond
+    (= preset d/AccentPreset.blue) 0xFF1F5EFF
+    (= preset d/AccentPreset.violet) 0xFF6929C4
+    (= preset d/AccentPreset.purple) 0xFF8A3FFC
+    (= preset d/AccentPreset.coral) 0xFFDA1E28
+    (= preset d/AccentPreset.amber) 0xFFFF6F00
+    (= preset d/AccentPreset.emerald) 0xFF198038
+    (= preset d/AccentPreset.teal) 0xFF08BDBA
+    (= preset d/AccentPreset.sky) 0xFF33B1FF
+    (= preset d/AccentPreset.magenta) 0xFFE040FB
+    (= preset d/AccentPreset.pink) 0xFFFF7EB6
+    (= preset d/AccentPreset.gold) 0xFFD4A017
+    (= preset d/AccentPreset.neutral) 0xFFA2AAB4
+    :else 0xFF1F5EFF))
+
+(defn ^String slugify [^String value]
+  (-> value
+      (.toLowerCase)
+      (.replaceAll (RegExp. "[^a-z0-9]+") "-")
+      (.replaceAll (RegExp. "^-+|-+$") "")))
+
+(defn find-move-by-name [moves ^String move-name]
+  (let [needle (.toLowerCase (.trim move-name))]
+    (first
+      (filter
+        (fn [^d/MoveEntry move]
+          (= (.toLowerCase (.-name move)) needle))
+        moves))))
+
+(defn derive-combos-from-moves [moves]
+  (mapcat
+    (fn [^d/MoveEntry move]
+      (mapv
+        (fn [^String next-move]
+          (let [linked-move (find-move-by-name moves next-move)
+                move-ids (if (and linked-move (not= (.-id move) (.-id ^d/MoveEntry linked-move)))
+                           [(.-id move) (.-id ^d/MoveEntry linked-move)]
+                           [(.-id move)])
+                linked-focus (if linked-move (.-focusScore ^d/MoveEntry linked-move) 0)
+                linked-level (if linked-move (.-level ^d/MoveEntry linked-move) (.-level move))
+                combo-level (if (> linked-focus (.-focusScore move))
+                              linked-level
+                              (.-level move))]
+            (d/ComboEntry.
+              .id (str "combo-" (.-id move) "-" (slugify next-move))
+              .name (str (.-name move) " -> " next-move)
+              .notes (str "Derived from the local move hint sequence for "
+                          (.-name move) ".")
+              .moveIds (dart-string-list move-ids)
+              .level combo-level
+              .focusScore (max (.-focusScore move) linked-focus)
+              .createdAt (.-createdAt move)
+              .lastTrainedAt (.-lastTrainedAt move))))
+        (.-comboHints move)))
+    moves))
+
+(defn ^dart:core/Map move->snapshot [^d/MoveEntry move]
   (dart-map
     {"id" (.-id move)
      "name" (.-name move)
@@ -69,30 +129,52 @@
      "focusScore" (.-focusScore move)
      "createdAt" (.toIso8601String (.-createdAt move))
      "lastTrainedAt" (.toIso8601String (.-lastTrainedAt move))
+     "videoPath" (.-videoPath move)
      "comboHints" (dart-list (.-comboHints move))}))
 
-(defn review-session->snapshot [session]
+(defn ^dart:core/Map combo->snapshot [^d/ComboEntry combo]
+  (dart-map
+    {"id" (.-id combo)
+     "name" (.-name combo)
+     "notes" (.-notes combo)
+     "moveIds" (dart-list (.-moveIds combo))
+     "level" (move-level-name (.-level combo))
+     "focusScore" (.-focusScore combo)
+     "createdAt" (.toIso8601String (.-createdAt combo))
+     "lastTrainedAt" (.toIso8601String (.-lastTrainedAt combo))}))
+
+(defn ^dart:core/Map review-session->snapshot [^d/ReviewSession session]
   (dart-map
     {"again" (.-again session)
      "hard" (.-hard session)
      "good" (.-good session)
      "easy" (.-easy session)}))
 
-(defn appearance->snapshot [appearance]
+(defn ^dart:core/Map appearance->snapshot [^d/AppearancePreferences appearance]
   (dart-map
     {"themeSetting" (theme-setting-name (.-themeSetting appearance))
      "viewingMode" (viewing-mode-name (.-viewingMode appearance))
      "fontFamily" (font-family-name (.-fontFamily appearance))
-     "accentPreset" (accent-preset-name (.-accentPreset appearance))}))
+     "accentPreset" (accent-preset-name (.-accentPreset appearance))
+     "accentColorValue" (.-accentColorValue appearance)
+     "stateNewColorValue" (.-stateNewColorValue appearance)
+     "stateLearningColorValue" (.-stateLearningColorValue appearance)
+     "stateReviewColorValue" (.-stateReviewColorValue appearance)
+     "stateMasteryColorValue" (.-stateMasteryColorValue appearance)
+     "actionAgainColorValue" (.-actionAgainColorValue appearance)
+     "actionHardColorValue" (.-actionHardColorValue appearance)
+     "actionGoodColorValue" (.-actionGoodColorValue appearance)
+     "actionEasyColorValue" (.-actionEasyColorValue appearance)}))
 
-(defn app-state-to-snapshot [state]
+(defn ^dart:core/Map app-state-to-snapshot [^d/AppState state]
   (dart-map
     {"moves" (dart-list (mapv move->snapshot (.-moves state)))
+     "combos" (dart-list (mapv combo->snapshot (.-combos state)))
      "query" (.-query state)
      "appearance" (appearance->snapshot (.-appearance state))
      "reviewSession" (review-session->snapshot (.-reviewSession state))}))
 
-(defn encode-app-state [state]
+(defn encode-app-state [^d/AppState state]
   (convert/jsonEncode (app-state-to-snapshot state)))
 
 (defn move-level-from-name [value]
@@ -142,7 +224,10 @@
     (= value "neutral") d/AccentPreset.neutral
     :else nil))
 
-(defn appearance-from-legacy-dark-mode [legacy-dark-mode]
+(defn int-from-value [value]
+  (when (int? value) value))
+
+(defn ^d/AppearancePreferences? appearance-from-legacy-dark-mode [legacy-dark-mode]
   (cond
     (nil? legacy-dark-mode) d/AppearancePreferences.defaults
     (boolean? legacy-dark-mode)
@@ -154,7 +239,7 @@
   (if (nil? value)
     (appearance-from-legacy-dark-mode legacy-dark-mode)
     (when (dart-map? value)
-      (let [legacy (appearance-from-legacy-dark-mode legacy-dark-mode)
+      (let [^d/AppearancePreferences? legacy (appearance-from-legacy-dark-mode legacy-dark-mode)
             theme-setting (or (theme-setting-from-name (get value "themeSetting"))
                               (when-not (nil? legacy) (.-themeSetting legacy)))
             viewing-mode (or (viewing-mode-from-name (get value "viewingMode"))
@@ -162,13 +247,44 @@
             font-family (or (font-family-from-name (get value "fontFamily"))
                             (.-fontFamily d/AppearancePreferences.defaults))
             accent-preset (or (accent-preset-from-name (get value "accentPreset"))
-                              (.-accentPreset d/AppearancePreferences.defaults))]
-        (when (and theme-setting viewing-mode font-family accent-preset)
+                              (.-accentPreset d/AppearancePreferences.defaults))
+            accent-color-value (or (int-from-value (get value "accentColorValue"))
+                                   (accent-preset-color-value accent-preset))
+            state-new-color-value (or (int-from-value (get value "stateNewColorValue"))
+                                      (.-stateNewColorValue d/AppearancePreferences.defaults))
+            state-learning-color-value (or (int-from-value (get value "stateLearningColorValue"))
+                                           (.-stateLearningColorValue d/AppearancePreferences.defaults))
+            state-review-color-value (or (int-from-value (get value "stateReviewColorValue"))
+                                         (.-stateReviewColorValue d/AppearancePreferences.defaults))
+            state-mastery-color-value (or (int-from-value (get value "stateMasteryColorValue"))
+                                          (.-stateMasteryColorValue d/AppearancePreferences.defaults))
+            action-again-color-value (or (int-from-value (get value "actionAgainColorValue"))
+                                         (.-actionAgainColorValue d/AppearancePreferences.defaults))
+            action-hard-color-value (or (int-from-value (get value "actionHardColorValue"))
+                                        (.-actionHardColorValue d/AppearancePreferences.defaults))
+            action-good-color-value (or (int-from-value (get value "actionGoodColorValue"))
+                                        (.-actionGoodColorValue d/AppearancePreferences.defaults))
+            action-easy-color-value (or (int-from-value (get value "actionEasyColorValue"))
+                                        (.-actionEasyColorValue d/AppearancePreferences.defaults))]
+        (when (and theme-setting viewing-mode font-family accent-preset
+                   accent-color-value state-new-color-value state-learning-color-value
+                   state-review-color-value state-mastery-color-value
+                   action-again-color-value action-hard-color-value
+                   action-good-color-value action-easy-color-value)
           (d/AppearancePreferences.
             .themeSetting theme-setting
             .viewingMode viewing-mode
             .fontFamily font-family
-            .accentPreset accent-preset))))))
+            .accentPreset accent-preset
+            .accentColorValue accent-color-value
+            .stateNewColorValue state-new-color-value
+            .stateLearningColorValue state-learning-color-value
+            .stateReviewColorValue state-review-color-value
+            .stateMasteryColorValue state-mastery-color-value
+            .actionAgainColorValue action-again-color-value
+            .actionHardColorValue action-hard-color-value
+            .actionGoodColorValue action-good-color-value
+            .actionEasyColorValue action-easy-color-value))))))
 
 (defn date-time-from-value [value]
   (when (string? value)
@@ -203,6 +319,8 @@
           focus-score (get value "focusScore")
           created-at (date-time-from-value (get value "createdAt"))
           last-trained-at (date-time-from-value (get value "lastTrainedAt"))
+          raw-video-path (get value "videoPath")
+          video-path (when (string? raw-video-path) raw-video-path)
           combo-hints (string-list-from-value (get value "comboHints"))]
       (when (and (string? id)
                  (string? name)
@@ -222,27 +340,64 @@
           .focusScore focus-score
           .createdAt created-at
           .lastTrainedAt last-trained-at
+          .videoPath video-path
           .comboHints (dart-list combo-hints))))))
+
+(defn combo-from-snapshot [value]
+  (when (dart-map? value)
+    (let [id (get value "id")
+          name (get value "name")
+          notes (get value "notes")
+          move-ids (string-list-from-value (get value "moveIds"))
+          level (move-level-from-name (get value "level"))
+          focus-score (get value "focusScore")
+          created-at (date-time-from-value (get value "createdAt"))
+          last-trained-at (date-time-from-value (get value "lastTrainedAt"))]
+      (when (and (string? id)
+                 (string? name)
+                 (string? notes)
+                 move-ids
+                 level
+                 (int? focus-score)
+                 created-at
+                 last-trained-at)
+        (d/ComboEntry.
+          .id id
+          .name name
+          .notes notes
+          .moveIds (dart-list move-ids)
+          .level level
+          .focusScore focus-score
+          .createdAt created-at
+          .lastTrainedAt last-trained-at)))))
 
 (defn app-state-from-snapshot [snapshot]
   (when (dart-map? snapshot)
     (let [moves-value (get snapshot "moves")
+          combos-value (get snapshot "combos")
           query (get snapshot "query")
           appearance-value (get snapshot "appearance")
           legacy-dark-mode (get snapshot "darkMode")
           review-session-value (get snapshot "reviewSession")]
       (when (and (instance? dart:core/List moves-value) (string? query))
         (let [moves (mapv move-from-snapshot moves-value)
+              combos (if (instance? dart:core/List combos-value)
+                       (mapv combo-from-snapshot combos-value)
+                       nil)
               review-session (review-session-from-snapshot review-session-value)
               appearance (appearance-from-snapshot appearance-value legacy-dark-mode)]
-          (when (and (every? some? moves) review-session appearance)
+          (when (and (every? some? moves)
+                     (or (nil? combos) (every? some? combos))
+                     review-session
+                     appearance)
             (d/AppState.
               .moves (dart-list moves)
+              .combos (dart-list (if (nil? combos) (derive-combos-from-moves moves) combos))
               .query query
               .appearance appearance
               .reviewSession review-session)))))))
 
-(defn app-state-from-encoded [source]
+(defn app-state-from-encoded [^String source]
   (try
     (app-state-from-snapshot (convert/jsonDecode source))
     (catch dart:core/FormatException _ nil)))

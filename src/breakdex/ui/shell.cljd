@@ -1,0 +1,75 @@
+(ns breakdex.ui.shell
+  (:require ["package:flutter/material.dart" :as m]
+            ["package:cljd_clojuredart/breakdex/domain.dart" :as d]
+            ["package:cljd_clojuredart/breakdex/store.dart" :as store]
+            ["package:cljd_clojuredart/breakdex/theme.dart" :as theme]
+            ["package:cljd_clojuredart/breakdex/ui.dart" :as ui]
+            [breakdex.ui.detail :as detail]
+            [breakdex.ui.screens :as screens]
+            [cljd.flutter :as f]))
+
+(defn loading-root []
+  (let [appearance d/AppearancePreferences.defaults]
+    (m/MaterialApp
+      .debugShowCheckedModeBanner false
+      .title "Breakdex"
+      .themeMode (theme/themeModeFor (.-themeSetting appearance))
+      .theme (theme/buildBreakdexTheme
+               .brightness m/Brightness.light
+               .appearance appearance)
+      .darkTheme (theme/buildBreakdexTheme
+                   .brightness m/Brightness.dark
+                   .appearance appearance)
+      .home (ui/LoadingScreen))))
+
+(defn breakdex-home []
+  (f/widget
+    :context ctx
+    :managed [selected-index (m/ValueNotifier 0)]
+    :watch [current-index selected-index]
+    :let [screens [(screens/arsenal-screen
+                     (fn []
+                       (detail/open-move-editor ctx)
+                       nil))
+                   (screens/drill-screen)
+                   (screens/stats-screen)
+                   (screens/lab-screen)
+                   (screens/flow-screen)]]
+    (m/Scaffold
+      .extendBody true
+      .body (m/SafeArea
+              .bottom false
+              .child (m/IndexedStack
+                       .index current-index
+                       .children screens))
+      .bottomNavigationBar
+      (ui/BreakdexBottomNav
+        .index current-index
+        .onChanged (fn [value]
+                     (.-value! selected-index value)
+                     nil)))))
+
+(defn breakdex-shell [^store/BreakdexStore current-store]
+  (let [state (.-value current-store)
+        appearance (.-appearance state)]
+    (store/BreakdexScope
+      .store current-store
+      .child
+      (m/MaterialApp
+        .debugShowCheckedModeBanner false
+        .title "Breakdex"
+        .themeMode (theme/themeModeFor (.-themeSetting appearance))
+        .theme (theme/buildBreakdexTheme
+                 .brightness m/Brightness.light
+                 .appearance appearance)
+        .darkTheme (theme/buildBreakdexTheme
+                     .brightness m/Brightness.dark
+                     .appearance appearance)
+        .home (breakdex-home)))))
+
+(defn build-breakdex-root [current-store]
+  (if (nil? current-store)
+    (loading-root)
+    (m/AnimatedBuilder
+      .animation current-store
+      .builder (f/build [_child] (breakdex-shell current-store)))))

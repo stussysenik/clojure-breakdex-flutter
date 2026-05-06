@@ -1,0 +1,43 @@
+appId: com.example.cljdClojuredart
+name: Shared Slice Parity (Local)
+
+---
+
+- launchApp:
+    arguments:
+      breakdexFixture: review
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+- takeScreenshot: .maestro-artifacts/local/01-arsenal
+
+- tapOn:
+    point: "30%,95%"
+- takeScreenshot: .maestro-artifacts/local/02-review
+
+- tapOn:
+    point: "50%,95%"
+- takeScreenshot: .maestro-artifacts/local/03-progress
+
+- tapOn:
+    point: "70%,95%"
+- takeScreenshot: .maestro-artifacts/local/04-lab
+
+- tapOn:
+    point: "90%,95%"
+- takeScreenshot: .maestro-artifacts/local/05-flow
+
+- tapOn:
+    id: "settings-gear"
+- takeScreenshot: .maestro-artifacts/local/06-settings
+- tapOn:
+    point: "10%,8%"
+
+- tapOn:
+    point: "10%,95%"
+- tapOn:
+    id: "move-row-fixture-move-new"
+- extendedWaitUntil:
+    visible: "Fixture Swipe"
+    timeout: 5000
+- takeScreenshot: .maestro-artifacts/local/07-detail

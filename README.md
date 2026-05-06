@@ -22,37 +22,46 @@ Minimal Flutter implementation of Breakdex, with the live product runtime in Dar
 
 ## Status
 
-Current migration state as of `2026-04-27`:
+Current migration state as of `2026-04-28`:
 
 - [x] CLJD owns the app entrypoint again through `src/breakdex/main.cljd`
 - [x] CLJD owns runtime reducers, selectors, snapshot-map codecs, and theme decision logic under `src/breakdex/`
+- [x] CLJD owns the active app root and bottom-navigation shell composition under `src/breakdex/ui/`
+- [x] CLJD owns the active Arsenal, Drill, Flow, and Stats screen composition under `src/breakdex/ui/`
+- [x] CLJD owns Settings plus the move detail/editor composition under `src/breakdex/ui/`
 - [x] Flutter still boots, analyzes, tests, and builds through the thin Dart shell and adapter seams
 - [x] The iOS simulator smoke flow reaches Arsenal, Drill, and Settings on the migrated runtime
-- [ ] CLJD compile warnings from dynamic member access still need cleanup
-- [ ] Screen-by-screen CLJD composition is still ahead; this repo only moved runtime ownership, not every widget tree
+- [x] CLJD compile warnings from dynamic member access have been removed from the active runtime modules
+- [x] `lib/breakdex/app.dart` is reduced to bootstrap-only seam code; reusable Flutter widgets remain explicit in `lib/breakdex/ui.dart` beside the Dart persistence/store adapters
 
 ## Most Recent TODO Tracklist
 
-- [ ] Remove dynamic CLJD compiler warnings in `src/breakdex/domain/core.cljd`, `src/breakdex/domain/codec.cljd`, and `src/breakdex/theme/core.cljd`
 - [ ] Extend Maestro beyond the current shell smoke into persisted settings, move edit/delete, and review-cycle flows
-- [ ] Continue CLJD-first screen migration starting with Settings and Arsenal composition
 - [ ] Decide whether persistence should remain a Dart-owned adapter or move behind a tighter CLJD seam
+- [ ] Decide whether the reusable Flutter widget surface in `lib/breakdex/ui.dart` should stay as a stable Dart seam or continue shrinking into CLJD-owned view code
 
 ## What is here
 
-- `lib/breakdex/`: Flutter shell, persistence seam, and Dart adapter surface around the CLJD-owned runtime
+- `lib/breakdex/`: Flutter bootstrap, persistence seam, and Dart adapter surface around the CLJD-owned runtime
 - `lib/breakdex/cljd_bridge.dart`: thin Dart bridge that lets CLJD boot the real Breakdex shell
 - `lib/breakdex/domain.dart`: shared Dart data contract plus generated-API adapters into the CLJD runtime
 - `lib/breakdex/store.dart`: `ValueNotifier` shell that applies CLJD reducers and persists resulting app state
 - `lib/breakdex/persistence.dart`: local storage adapter that hydrates and saves the runtime snapshot
-- `lib/breakdex/app.dart`: product shell with add, edit, delete, drill, stats, settings, and source-aligned panel/nav treatment
+- `lib/breakdex/app.dart`: thin bootstrap seam that hydrates the store and hands root composition to generated CLJD shell output
+- `lib/breakdex/ui.dart`: explicit reusable Flutter widget seam still shared by the CLJD-authored shell and screens
 - `lib/breakdex/theme.dart`: Flutter theme primitives plus a Dart adapter around CLJD-owned theme decisions
 - `assets/fonts/Inter/`: verified Inter font assets copied from the source Breakdex Flutter app for typography parity
 - `src/breakdex/domain/`: active CLJD-authored runtime core and snapshot codecs
 - `src/breakdex/theme/`: active CLJD-authored theme and appearance decision logic
+- `src/breakdex/ui/`: active CLJD-authored app root, shell, settings, and move-detail/editor composition
+- `src/breakdex/ui/screens.cljd`: CLJD-authored Arsenal, Drill, Flow, and Stats screen composition
+- `src/breakdex/ui/settings.cljd`: CLJD-authored Settings screen composition and reset/appearance flows
+- `src/breakdex/ui/detail.cljd`: CLJD-authored move detail/editor composition and route helpers
 - `src/`: active ClojureDart sources; `src/breakdex/main.cljd` is the app entrypoint source compiled into `lib/cljd-out/`
 - `lib/breakdex/*.cljd`: preserved earlier CLJD reference files that are not on the active compile path
 - `.maestro/smoke.yaml`: iOS simulator smoke flow for the shell
+- `.maestro/parity-local.yaml` and `.maestro/parity-source.yaml`: paired shared-slice flows for local-vs-source parity screenshots
+- `tool/maestro_parity.sh`: runs both parity flows and writes ImageMagick diff artifacts
 - `openspec/changes/ios-full-version/`: proposal, design, specs, and tasks for the finished iOS slice
 - `openspec/changes/local-persistence/`: proposal, design, specs, and tasks for the persisted runtime slice
 - `openspec/changes/move-maintenance/`: proposal, design, specs, and tasks for editable and removable saved moves
@@ -85,6 +94,7 @@ For live ClojureDart work, edit files under `src/` and use `clojure -M:cljd flut
 clojure -M:cljd compile
 ./repro.sh
 flutter build ios --simulator --no-codesign
+flutter build web
 ```
 
 For fast local checks during UI work:
@@ -110,9 +120,16 @@ Maestro is used for a thin shell smoke pass after the app is running:
 maestro test -p ios --device 539F1333-28B2-483A-8CCE-ED86523BB17B .maestro/smoke.yaml
 ```
 
+Shared-slice parity against the sibling source app can be captured with:
+
+```sh
+MAESTRO_DEVICE_ID=539F1333-28B2-483A-8CCE-ED86523BB17B ./tool/maestro_parity.sh
+```
+
 Notes:
 
 - the current Maestro flow validates exposed, stable controls and tab transitions
+- the parity harness now launches both apps with deterministic fixture data, captures aligned screenshots for the shared slice, and writes RMSE/diff artifacts under `.maestro-artifacts/`
 - FlowDeck remains useful for authoritative simulator screenshots and accessibility-tree inspection when a static text node is not exposed cleanly to Maestro
 - the smoke flow assumes the default iOS simulator bundle id `com.example.cljdClojuredart`
 - the last verified smoke run completed all app assertions, then hit a simulator-side SpringBoard teardown crash after the final screenshot
@@ -120,4 +137,4 @@ Notes:
 ## Working Contract
 
 - permanent milestone contract: [CLJD_MILESTONE.md](/Users/s3nik/Desktop/clojure-breakdex-flutter/CLJD_MILESTONE.md:1)
-- active migration plan: [openspec/changes/cljd-runtime-migration/tasks.md](/Users/s3nik/Desktop/clojure-breakdex-flutter/openspec/changes/cljd-runtime-migration/tasks.md:1)
+- active migration plan: [openspec/changes/cljd-shell-composition/tasks.md](/Users/s3nik/Desktop/clojure-breakdex-flutter/openspec/changes/cljd-shell-composition/tasks.md:1)

@@ -49,6 +49,19 @@ void main() {
     expect(dueMoves(updated).any((move) => move.id == current.id), isFalse);
   });
 
+  test('seed state derives persisted combos from move hints', () {
+    final state = seedState();
+    final combo = visibleCombos(
+      state,
+    ).firstWhere((entry) => entry.name == 'Step Over -> Six-Step');
+    final steps = comboStepMoves(state, combo);
+
+    expect(state.combos, isNotEmpty);
+    expect(state.moves.where((entry) => entry.videoPath != null), isNotEmpty);
+    expect(combo.moveIds.length, 2);
+    expect(steps.map((move) => move.name), ['Step Over', 'Six-Step']);
+  });
+
   test('app state encodes and decodes as a stable snapshot', () {
     final seeded = seedState();
     final updated = addMove(
@@ -76,6 +89,11 @@ void main() {
     expect(decoded?.appearance.accentPreset, AccentPreset.gold);
     expect(decoded?.query, isEmpty);
     expect(decoded?.moves.first.name, 'Halo');
+    expect(
+      decoded?.moves.firstWhere((move) => move.id == 'baby-freeze').videoPath,
+      'assets/fixtures-blue-beat.mp4',
+    );
+    expect(decoded?.combos, isNotEmpty);
     expect(decoded?.reviewSession.total, updated.reviewSession.total);
   });
 

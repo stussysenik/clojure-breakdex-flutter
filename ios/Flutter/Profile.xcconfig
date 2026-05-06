@@ -1,0 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"
+#include "Generated.xcconfig"
+
+// Xcode workspace builds place pod products in PODS_CONFIGURATION_BUILD_DIR.
+// Keep that directory in Runner's framework search paths so manual Xcode builds
+// can resolve Pods_Runner.framework alongside Flutter CLI builds.
+FRAMEWORK_SEARCH_PATHS = $(inherited) "$(PODS_CONFIGURATION_BUILD_DIR)"

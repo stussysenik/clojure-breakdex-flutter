@@ -2,7 +2,8 @@
   (:require ["package:cljd_clojuredart/breakdex/cljd_bridge.dart" :as bridge]
              [breakdex.domain.codec]
              [breakdex.domain.core]
-             [breakdex.theme.core]))
+             [breakdex.theme.core]
+             [breakdex.ui.shell]))
 
 (defn main []
   (bridge/runBreakdexApp))

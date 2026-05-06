@@ -27,70 +27,93 @@
     (= level d/MoveLevel.learning) d/MoveLevel.newMove
     :else d/MoveLevel.newMove))
 
-(defn clamp [val lo hi]
+(defn clamp [^num val ^num lo ^num hi]
   (max lo (min val hi)))
 
-(defn slugify [value]
+(defn ^String slugify [^String value]
   (-> value
       (.toLowerCase)
       (.replaceAll (RegExp. "[^a-z0-9]+") "-")
       (.replaceAll (RegExp. "^-+|-+$") "")))
 
-(defn dart-move-list [moves]
+(defn ^List dart-move-list [moves]
   (. ^List (vec moves) #/(cast d/MoveEntry)))
 
-(defn dart-string-list [values]
+(defn ^List dart-combo-list [combos]
+  (. ^List (vec combos) #/(cast d/ComboEntry)))
+
+(defn ^List dart-string-list [values]
   (. ^List (vec values) #/(cast String)))
 
-(defn dart-map [m]
+(defn ^Map dart-map [m]
   (Map/fromEntries (. ^List (seq m) #/(cast MapEntry))))
 
-(defn prepend-move [moves move]
+(defn ^List prepend-move [moves ^d/MoveEntry move]
   (dart-move-list (into [move] moves)))
 
 (defn find-move-by-id [moves move-id]
-  (first (filter (fn [move] (= (.-id move) move-id)) moves)))
+  (first (filter (fn [^d/MoveEntry move] (= (.-id move) move-id)) moves)))
 
-(defn replace-move-by-id [moves move-id replacement]
+(defn find-move-by-name [moves ^String move-name]
+  (let [needle (.toLowerCase (.trim move-name))]
+    (first
+      (filter
+        (fn [^d/MoveEntry move]
+          (= (.toLowerCase (.-name move)) needle))
+        moves))))
+
+(defn ^List replace-move-by-id [moves move-id ^d/MoveEntry replacement]
   (dart-move-list
-    (mapv (fn [move] (if (= (.-id move) move-id) replacement move)) moves)))
+    (mapv (fn [^d/MoveEntry move] (if (= (.-id move) move-id) replacement move)) moves)))
 
-(defn remove-move-by-id [moves move-id]
+(defn ^List remove-move-by-id [moves move-id]
   (dart-move-list
-    (vec (remove (fn [move] (= (.-id move) move-id)) moves))))
+    (vec (remove (fn [^d/MoveEntry move] (= (.-id move) move-id)) moves))))
 
-(defn sort-moves-by-name [moves]
-  (dart-move-list (vec (sort-by (fn [move] (.-name move)) moves))))
+(defn ^List sort-moves-by-name [moves]
+  (dart-move-list (vec (sort-by (fn [^d/MoveEntry move] (.-name move)) moves))))
 
-(defn filter-moves-by-query [moves query]
+(defn ^List sort-combos-by-name [combos]
+  (dart-combo-list (vec (sort-by (fn [^d/ComboEntry combo] (.-name combo)) combos))))
+
+(defn ^List filter-moves-by-query [moves ^String query]
   (dart-move-list
     (vec
       (filter
-        (fn [move]
+        (fn [^d/MoveEntry move]
           (or (.contains (.toLowerCase (.-name move)) query)
               (.contains (.toLowerCase (.-category move)) query)
               (.contains (.toLowerCase (.-notes move)) query)))
         moves))))
 
-(defn filter-due-moves [moves]
-  (dart-move-list
-    (vec (filter (fn [move] (> (.-focusScore move) 0)) moves))))
+(defn ^List filter-combos-by-query [combos ^String query]
+  (dart-combo-list
+    (vec
+      (filter
+        (fn [^d/ComboEntry combo]
+          (or (.contains (.toLowerCase (.-name combo)) query)
+              (.contains (.toLowerCase (.-notes combo)) query)))
+        combos))))
 
-(defn sort-due-moves [moves]
+(defn ^List filter-due-moves [moves]
+  (dart-move-list
+    (vec (filter (fn [^d/MoveEntry move] (> (.-focusScore move) 0)) moves))))
+
+(defn ^List sort-due-moves [moves]
   (dart-move-list
     (vec
       (sort
-        (fn [a b]
+        (fn [^d/MoveEntry a ^d/MoveEntry b]
           (let [score-compare (.compareTo (.-focusScore b) (.-focusScore a))]
             (if (not= score-compare 0)
               score-compare
               (.compareTo (.-lastTrainedAt a) (.-lastTrainedAt b)))))
         moves))))
 
-(defn count-moves-by-level [moves]
+(defn ^Map count-moves-by-level [moves]
   (dart-map
     (reduce
-      (fn [counts move]
+      (fn [counts ^d/MoveEntry move]
         (update counts (.-level move) (fnil inc 0)))
       {d/MoveLevel.newMove 0
        d/MoveLevel.learning 0
@@ -98,9 +121,9 @@
        d/MoveLevel.mastery 0}
       moves)))
 
-(defn count-moves-by-category [moves]
+(defn ^Map count-moves-by-category [moves]
   (let [counts (reduce
-                 (fn [acc move]
+                 (fn [acc ^d/MoveEntry move]
                    (let [key (if (.-isEmpty (.-category move))
                                "Uncategorized"
                                (.-category move))]
@@ -111,29 +134,33 @@
       (into {}
             (sort
               (fn [[ak av] [bk bv]]
-                (if (not= av bv)
-                  (.compareTo bv av)
-                  (.compareTo ak bk)))
+                (let [^String ak ak
+                      ^int av av
+                      ^String bk bk
+                      ^int bv bv]
+                  (if (not= av bv)
+                    (.compareTo bv av)
+                    (.compareTo ak bk))))
               counts)))))
 
-(defn collect-flow-suggestions [moves]
+(defn ^List collect-flow-suggestions [moves]
   (let [with-hints (keep
-                     (fn [move]
+                     (fn [^d/MoveEntry move]
                        (when (pos? (count (.-comboHints move)))
                          (str (.-name move) " -> " (first (.-comboHints move)))))
                      moves)
         suggestions (vec (take 3 with-hints))]
     (if (pos? (count suggestions))
       (dart-string-list suggestions)
-      (dart-string-list (map (fn [move] (.-name move)) (take 3 moves))))))
+      (dart-string-list (map (fn [^d/MoveEntry move] (.-name move)) (take 3 moves))))))
 
-(defn collect-focus-categories [due-moves]
+(defn ^List collect-focus-categories [due-moves]
   (loop [remaining due-moves
          seen #{}
          result []]
     (if (or (empty? remaining) (= 3 (count result)))
       (dart-string-list result)
-      (let [move (first remaining)
+      (let [^d/MoveEntry move (first remaining)
             key (if (.-isEmpty (.-category move))
                   "Uncategorized"
                   (.-category move))]
@@ -141,7 +168,7 @@
           (recur (rest remaining) seen result)
           (recur (rest remaining) (conj seen key) (conj result key)))))))
 
-(defn record-review-session [session rating]
+(defn ^d/ReviewSession record-review-session [^d/ReviewSession session rating]
   (cond
     (= rating d/ReviewRating.again)
     (d/ReviewSession.
@@ -169,13 +196,13 @@
       .easy (inc (.-easy session)))
     :else session))
 
-(defn apply-manual-level [move level]
+(defn ^d/MoveEntry apply-manual-level [^d/MoveEntry move level]
   (. move copyWith
      .level level
      .focusScore (base-focus-for level)
      .lastTrainedAt (. DateTime :now)))
 
-(defn apply-rating [move rating]
+(defn ^d/MoveEntry apply-rating [^d/MoveEntry move rating]
   (let [cur-level (.-level move)
         cur-focus (.-focusScore move)
         next-level (cond
@@ -195,35 +222,76 @@
        .focusScore next-focus
        .lastTrainedAt (. DateTime :now))))
 
+(defn combo-preview-label [^d/MoveEntry move ^String next-move]
+  (str (.-name move) " -> " next-move))
+
+(defn combo-id-for [^d/MoveEntry move ^String next-move]
+  (str "combo-" (.-id move) "-" (slugify next-move)))
+
+(defn derive-combos-from-moves [moves]
+  (dart-combo-list
+    (mapcat
+      (fn [^d/MoveEntry move]
+        (mapv
+          (fn [^String next-move]
+            (let [linked-move (find-move-by-name moves next-move)
+                  move-ids (if (and linked-move (not= (.-id move) (.-id ^d/MoveEntry linked-move)))
+                             [(.-id move) (.-id ^d/MoveEntry linked-move)]
+                             [(.-id move)])
+                  linked-focus (if linked-move (.-focusScore ^d/MoveEntry linked-move) 0)
+                  linked-level (if linked-move (.-level ^d/MoveEntry linked-move) (.-level move))
+                  combo-level (if (> linked-focus (.-focusScore move))
+                                linked-level
+                                (.-level move))]
+              (d/ComboEntry.
+                .id (combo-id-for move next-move)
+                .name (combo-preview-label move next-move)
+                .notes (str "Derived from the local move hint sequence for "
+                            (.-name move) ".")
+                .moveIds (dart-string-list move-ids)
+                .level combo-level
+                .focusScore (max (.-focusScore move) linked-focus)
+                .createdAt (.-createdAt move)
+                .lastTrainedAt (.-lastTrainedAt move))))
+          (.-comboHints move)))
+      moves)))
+
+(defn combo-step-moves [^d/AppState state ^d/ComboEntry combo]
+  (dart-move-list
+    (keep
+      (fn [move-id]
+        (find-move-by-id (.-moves state) move-id))
+      (.-moveIds combo))))
+
 ;; ============================================================
 ;; Pure Reducers — AppState -> AppState
 ;; ============================================================
 
-(defn set-theme-setting [state theme-setting]
+(defn ^d/AppState set-theme-setting [^d/AppState state theme-setting]
   (. state copyWith
      .appearance (. (.-appearance state) copyWith .themeSetting theme-setting)))
 
-(defn set-viewing-mode [state viewing-mode]
+(defn ^d/AppState set-viewing-mode [^d/AppState state viewing-mode]
   (. state copyWith
      .appearance (. (.-appearance state) copyWith .viewingMode viewing-mode)))
 
-(defn set-font-family [state font-family]
+(defn ^d/AppState set-font-family [^d/AppState state font-family]
   (. state copyWith
      .appearance (. (.-appearance state) copyWith .fontFamily font-family)))
 
-(defn set-accent-preset [state accent-preset]
+(defn ^d/AppState set-accent-preset [^d/AppState state accent-preset]
   (. state copyWith
      .appearance (. (.-appearance state) copyWith .accentPreset accent-preset)))
 
-(defn set-query [state query]
+(defn ^d/AppState set-query [^d/AppState state ^String query]
   (. state copyWith .query (. query trimLeft)))
 
 (defn add-move
-  [state name category notes]
-  (let [trimmed (. name trim)]
+  [^d/AppState state ^String name ^String category ^String notes]
+  (let [^String trimmed (. name trim)]
     (if (= (. trimmed -length) 0)
       state
-      (let [now (. DateTime :now)
+      (let [^DateTime now (. DateTime :now)
             id (str (slugify trimmed) "-" (.-microsecondsSinceEpoch now))
             move (d/MoveEntry.
                   .id id
@@ -234,83 +302,102 @@
                   .focusScore 2
                   .createdAt now
                   .lastTrainedAt now
-                  .comboHints (dart-string-list []))]
+                  .comboHints (dart-string-list []))
+            next-moves (prepend-move (.-moves state) move)]
         (. state copyWith
-           .moves (prepend-move (.-moves state) move)
+           .moves next-moves
+           .combos (derive-combos-from-moves next-moves)
            .query "")))))
 
 (defn edit-move
-  [state move-id name category notes]
-  (let [trimmed (. name trim)]
+  [^d/AppState state move-id ^String name ^String category ^String notes]
+  (let [^String trimmed (. name trim)]
     (if (= (. trimmed -length) 0)
       state
       (let [old-moves (.-moves state)
             old-move (find-move-by-id old-moves move-id)]
         (if (nil? old-move)
           state
-          (let [replacement (. old-move copyWith
+          (let [replacement (. ^d/MoveEntry old-move copyWith
                                .name trimmed
                                .category (. category trim)
-                               .notes (. notes trim))]
+                               .notes (. notes trim))
+                next-moves (replace-move-by-id old-moves move-id replacement)]
             (. state copyWith
-               .moves (replace-move-by-id old-moves move-id replacement))))))))
+               .moves next-moves
+               .combos (derive-combos-from-moves next-moves))))))))
 
-(defn delete-move [state move-id]
+(defn ^d/AppState delete-move [^d/AppState state move-id]
   (let [moves (.-moves state)
         filtered (remove-move-by-id moves move-id)]
     (if (= (.-length filtered) (.-length moves))
       state
-      (. state copyWith .moves filtered))))
+      (. state copyWith
+         .moves filtered
+         .combos (derive-combos-from-moves filtered)))))
 
-(defn update-move-level [state move-id level]
+(defn ^d/AppState update-move-level [^d/AppState state move-id level]
   (let [moves (.-moves state)
         old-move (find-move-by-id moves move-id)]
     (if (nil? old-move)
       state
-      (let [updated (apply-manual-level old-move level)]
-        (. state copyWith .moves (replace-move-by-id moves move-id updated))))))
+      (let [updated (apply-manual-level old-move level)
+            next-moves (replace-move-by-id moves move-id updated)]
+        (. state copyWith
+           .moves next-moves
+           .combos (derive-combos-from-moves next-moves))))))
 
-(defn rate-current-move [state rating]
+(defn ^d/AppState rate-current-move [^d/AppState state rating]
   (let [current (current-review-move state)]
     (if (nil? current)
       state
       (let [rated-move (apply-rating current rating)
-            new-session (record-review-session (.-reviewSession state) rating)]
+            new-session (record-review-session (.-reviewSession state) rating)
+            next-moves (replace-move-by-id (.-moves state) (.-id ^d/MoveEntry current) rated-move)]
         (. state copyWith
            .reviewSession new-session
-           .moves (replace-move-by-id (.-moves state) (.-id current) rated-move))))))
+           .moves next-moves
+           .combos (derive-combos-from-moves next-moves))))))
 
 ;; ============================================================
 ;; Selectors
 ;; ============================================================
 
-(defn visible-moves [state]
-  (let [raw (.trim (.-query state))
-        q (.toLowerCase raw)
+(defn ^List visible-moves [^d/AppState state]
+  (let [^String raw (.trim (.-query state))
+        ^String q (.toLowerCase raw)
         all-moves (.-moves state)]
     (if (= (. q -length) 0)
       (sort-moves-by-name all-moves)
       (sort-moves-by-name (filter-moves-by-query all-moves q)))))
 
-(defn due-moves [state]
+(defn ^List visible-combos [^d/AppState state]
+  (let [^String raw (.trim (.-query state))
+        ^String q (.toLowerCase raw)
+        all-combos (.-combos state)]
+    (if (= (. q -length) 0)
+      (sort-combos-by-name all-combos)
+      (sort-combos-by-name (filter-combos-by-query all-combos q)))))
+
+(defn ^List due-moves [^d/AppState state]
   (sort-due-moves (filter-due-moves (.-moves state))))
 
-(defn current-review-move [state]
-  (let [due (due-moves state)]
+(defn current-review-move [^d/AppState state]
+  (let [^List due (due-moves state)]
     (if (= (.-length due) 0)
       nil
       (.-first due))))
 
-(defn move-counts-by-level [state]
+(defn ^Map move-counts-by-level [^d/AppState state]
   (count-moves-by-level (.-moves state)))
 
-(defn move-counts-by-category [state]
+(defn ^Map move-counts-by-category [^d/AppState state]
   (count-moves-by-category (.-moves state)))
 
-(defn flow-suggestions [state]
+(defn ^List flow-suggestions [^d/AppState state]
   (collect-flow-suggestions (.-moves state)))
 
-(defn focus-categories [state]
+(defn ^List focus-categories [^d/AppState state]
   (collect-focus-categories (due-moves state)))
 
 ;; ============================================================
@@ -319,62 +406,69 @@
 
 (defn seed-state []
   (let [now (DateTime. 2026 4 25)
-        minus-days (fn [dt days] (. dt subtract (Duration. .days days)))]
+        minus-days (fn [^DateTime dt ^int days] (. dt subtract (Duration. .days days)))
+        seed-moves (dart-move-list
+                     [(d/MoveEntry.
+                       .id "toprock-step-over"
+                       .name "Step Over"
+                       .category "Toprock"
+                       .notes "Keep the chest lifted and land clean on the snare."
+                       .level d/MoveLevel.learning
+                       .focusScore 2
+                       .createdAt (minus-days now 21)
+                       .lastTrainedAt (minus-days now 2)
+                       .videoPath "assets/fixtures-red-beat.mp4"
+                       .comboHints (dart-string-list ["Six-Step" "CC"]))
+                      (d/MoveEntry.
+                       .id "six-step"
+                       .name "Six-Step"
+                       .category "Footwork"
+                       .notes "Think in circles, not isolated steps."
+                       .level d/MoveLevel.review
+                       .focusScore 1
+                       .createdAt (minus-days now 30)
+                       .lastTrainedAt (minus-days now 1)
+                       .videoPath "assets/fixtures-green-beat.mp4"
+                       .comboHints (dart-string-list ["CC" "Baby Freeze"]))
+                      (d/MoveEntry.
+                       .id "baby-freeze"
+                       .name "Baby Freeze"
+                       .category "Freeze"
+                       .notes "Stack elbow under the hip before lifting both feet."
+                       .level d/MoveLevel.newMove
+                       .focusScore 3
+                       .createdAt (minus-days now 7)
+                       .lastTrainedAt (minus-days now 3)
+                       .videoPath "assets/fixtures-blue-beat.mp4"
+                       .comboHints (dart-string-list ["Chair Freeze"]))
+                      (d/MoveEntry.
+                       .id "windmill"
+                       .name "Windmill"
+                       .category "Power"
+                       .notes "Drive through shoulders first; legs only finish the motion."
+                       .level d/MoveLevel.learning
+                       .focusScore 2
+                       .createdAt (minus-days now 60)
+                       .lastTrainedAt (minus-days now 4)
+                       .videoPath "assets/fixtures-red-beat.mp4"
+                       .comboHints (dart-string-list ["Swipe"]))
+                      (d/MoveEntry.
+                       .id "swipe"
+                       .name "Swipe"
+                       .category "Power"
+                       .notes "Spot the landing and keep hips level through the jump."
+                       .level d/MoveLevel.mastery
+                       .focusScore 0
+                       .createdAt (minus-days now 90)
+                       .lastTrainedAt (minus-days now 5)
+                       .videoPath "assets/fixtures-green-beat.mp4"
+                       .comboHints (dart-string-list ["Windmill"]))])]
     (d/AppState.
      .query ""
      .appearance d/AppearancePreferences.defaults
      .reviewSession (d/ReviewSession.)
-     .moves (dart-move-list
-             [(d/MoveEntry.
-               .id "toprock-step-over"
-               .name "Step Over"
-               .category "Toprock"
-               .notes "Keep the chest lifted and land clean on the snare."
-               .level d/MoveLevel.learning
-               .focusScore 2
-               .createdAt (minus-days now 21)
-               .lastTrainedAt (minus-days now 2)
-               .comboHints (dart-string-list ["Six-Step" "CC"]))
-              (d/MoveEntry.
-               .id "six-step"
-               .name "Six-Step"
-               .category "Footwork"
-               .notes "Think in circles, not isolated steps."
-               .level d/MoveLevel.review
-               .focusScore 1
-               .createdAt (minus-days now 30)
-               .lastTrainedAt (minus-days now 1)
-               .comboHints (dart-string-list ["CC" "Baby Freeze"]))
-              (d/MoveEntry.
-               .id "baby-freeze"
-               .name "Baby Freeze"
-               .category "Freeze"
-               .notes "Stack elbow under the hip before lifting both feet."
-               .level d/MoveLevel.newMove
-               .focusScore 3
-               .createdAt (minus-days now 7)
-               .lastTrainedAt (minus-days now 3)
-               .comboHints (dart-string-list ["Chair Freeze"]))
-              (d/MoveEntry.
-               .id "windmill"
-               .name "Windmill"
-               .category "Power"
-               .notes "Drive through shoulders first; legs only finish the motion."
-               .level d/MoveLevel.learning
-               .focusScore 2
-               .createdAt (minus-days now 60)
-               .lastTrainedAt (minus-days now 4)
-               .comboHints (dart-string-list ["Swipe"]))
-              (d/MoveEntry.
-               .id "swipe"
-               .name "Swipe"
-               .category "Power"
-               .notes "Spot the landing and keep hips level through the jump."
-               .level d/MoveLevel.mastery
-               .focusScore 0
-               .createdAt (minus-days now 90)
-               .lastTrainedAt (minus-days now 5)
-               .comboHints (dart-string-list ["Windmill"]))]))))
+     .moves seed-moves
+     .combos (derive-combos-from-moves seed-moves))))
 
 ;; ============================================================
 ;; Label Formatters

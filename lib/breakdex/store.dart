@@ -44,6 +44,27 @@ class BreakdexStore extends ValueNotifier<AppState> {
     _setState(rateCurrentMove(value, rating));
   }
 
+  void saveComboEntry({
+    String? comboId,
+    required String name,
+    String notes = '',
+    required List<String> moveIds,
+  }) {
+    _setState(
+      saveCombo(
+        value,
+        comboId: comboId,
+        name: name,
+        notes: notes,
+        moveIds: moveIds,
+      ),
+    );
+  }
+
+  void deleteComboEntry(String comboId) {
+    _setState(deleteCombo(value, comboId));
+  }
+
   void setThemeSettingValue(ThemeSetting themeSetting) {
     _setState(setThemeSetting(value, themeSetting));
   }
@@ -60,6 +81,30 @@ class BreakdexStore extends ValueNotifier<AppState> {
     _setState(setAccentPreset(value, accentPreset));
   }
 
+  void setCustomAccentColorValue(int colorValue) {
+    _setState(setAccentColorValue(value, colorValue));
+  }
+
+  void resetCustomAccentColorValue() {
+    _setState(resetAccentColorValue(value));
+  }
+
+  void setMoveLevelColorOverrideValue(MoveLevel level, int colorValue) {
+    _setState(setMoveLevelColorValue(value, level, colorValue));
+  }
+
+  void resetMoveLevelColorOverrides() {
+    _setState(resetMoveLevelColorValues(value));
+  }
+
+  void setRatingColorOverrideValue(ReviewRating rating, int colorValue) {
+    _setState(setRatingColorValue(value, rating, colorValue));
+  }
+
+  void resetRatingColorOverrides() {
+    _setState(resetRatingColorValues(value));
+  }
+
   void resetToSeed() {
     _setState(seedState());
   }
@@ -68,7 +113,18 @@ class BreakdexStore extends ValueNotifier<AppState> {
     value = nextState;
     final persistState = _persistState;
     if (persistState != null) {
-      unawaited(persistState(nextState));
+      unawaited(
+        persistState(nextState).catchError((Object error, StackTrace stack) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stack,
+              library: 'breakdex.store',
+              context: ErrorDescription('while persisting app state'),
+            ),
+          );
+        }),
+      );
     }
   }
 }

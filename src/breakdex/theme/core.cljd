@@ -13,7 +13,7 @@
 
 (defn accent-color-for [preset]
   (cond
-    (= preset d/AccentPreset.blue) (m/Color 0xFF2362A2)
+    (= preset d/AccentPreset.blue) (m/Color 0xFF1F5EFF)
     (= preset d/AccentPreset.violet) (m/Color 0xFF6929C4)
     (= preset d/AccentPreset.purple) (m/Color 0xFF8A3FFC)
     (= preset d/AccentPreset.coral) (m/Color 0xFFDA1E28)
@@ -25,9 +25,9 @@
     (= preset d/AccentPreset.pink) (m/Color 0xFFFF7EB6)
     (= preset d/AccentPreset.gold) (m/Color 0xFFD4A017)
     (= preset d/AccentPreset.neutral) (m/Color 0xFFA2AAB4)
-    :else (m/Color 0xFF2362A2)))
+    :else (m/Color 0xFF1F5EFF)))
 
-(defn resolved-font-family [family]
+(defn ^String? resolved-font-family [family]
   (cond
     (= family d/AppFontFamily.inter) "Inter"
     (or (= family d/AppFontFamily.spaceMono)
@@ -38,7 +38,10 @@
       :else "monospace")
     :else nil))
 
-(defn semantic-theme-for [is-mono text]
+(defn color-from-value [value]
+  (m/Color value))
+
+(defn semantic-theme-for [is-mono ^m/Color text ^d/AppearancePreferences appearance]
   (if is-mono
     (t/BreakdexSemanticTheme.
       .isMonoOutline true
@@ -52,19 +55,19 @@
       .actionEasy text)
     (t/BreakdexSemanticTheme.
       .isMonoOutline false
-      .stateNew t/BreakdexColors.stateNew
-      .stateLearning t/BreakdexColors.stateLearning
-      .stateReview t/BreakdexColors.stateReview
-      .stateMastery t/BreakdexColors.stateMastery
-      .actionAgain t/BreakdexColors.actionAgain
-      .actionHard t/BreakdexColors.actionHard
-      .actionGood t/BreakdexColors.actionGood
-      .actionEasy t/BreakdexColors.actionEasy)))
+      .stateNew (color-from-value (.-stateNewColorValue appearance))
+      .stateLearning (color-from-value (.-stateLearningColorValue appearance))
+      .stateReview (color-from-value (.-stateReviewColorValue appearance))
+      .stateMastery (color-from-value (.-stateMasteryColorValue appearance))
+      .actionAgain (color-from-value (.-actionAgainColorValue appearance))
+      .actionHard (color-from-value (.-actionHardColorValue appearance))
+      .actionGood (color-from-value (.-actionGoodColorValue appearance))
+      .actionEasy (color-from-value (.-actionEasyColorValue appearance)))))
 
-(defn theme-spec [brightness appearance]
+(defn theme-spec [brightness ^d/AppearancePreferences appearance]
   (let [is-dark (= brightness m/Brightness.dark)
         is-mono (= (.-viewingMode appearance) d/ViewingMode.monoOutline)
-        accent (accent-color-for (.-accentPreset appearance))
+        accent (color-from-value (.-accentColorValue appearance))
         background (cond
                      (and (not is-dark) (not is-mono)) t/BreakdexColors.lightBg
                      (and (not is-dark) is-mono) t/BreakdexColors.monoLightBg
@@ -96,7 +99,7 @@
                     (and is-dark (not is-mono)) t/BreakdexColors.darkSeparator
                     :else t/BreakdexColors.monoDarkSeparator)
         effective-accent (if is-mono text accent)
-        semantic-theme (semantic-theme-for is-mono text)]
+        semantic-theme (semantic-theme-for is-mono text appearance)]
     (t/BreakdexThemeSpec.
       .isMonoOutline is-mono
       .background background

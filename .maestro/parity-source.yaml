@@ -1,0 +1,41 @@
+appId: com.breakdex.breakdex
+name: Shared Slice Parity (Source)
+
+---
+
+- launchApp:
+    arguments:
+      maestro: true
+      breakdexFixture: review
+- extendedWaitUntil:
+    visible: "Arsenal"
+    timeout: 20000
+- takeScreenshot: .maestro-artifacts/source/01-arsenal
+
+- tapOn:
+    point: "30%,95%"
+- takeScreenshot: .maestro-artifacts/source/02-review
+
+- tapOn:
+    point: "50%,95%"
+- takeScreenshot: .maestro-artifacts/source/03-progress
+
+- tapOn:
+    point: "70%,95%"
+- takeScreenshot: .maestro-artifacts/source/04-lab
+
+- tapOn:
+    point: "90%,95%"
+- takeScreenshot: .maestro-artifacts/source/05-flow
+
+- tapOn:
+    id: "settings-gear"
+- takeScreenshot: .maestro-artifacts/source/06-settings
+- tapOn:
+    point: "10%,8%"
+
+- tapOn:
+    point: "10%,95%"
+- tapOn:
+    id: "move-row-fixture-move-new"
+- takeScreenshot: .maestro-artifacts/source/07-detail

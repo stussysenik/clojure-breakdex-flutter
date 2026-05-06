@@ -41,3 +41,15 @@
 - Finished the `cljd-runtime-migration` milestone by moving the runtime core, snapshot-map codecs, and theme decision logic into CLJD-authored modules under `src/breakdex/`.
 - Thinned handwritten Dart runtime code down to Flutter/package seams, JSON encoding, persistence, and generated-API adapters while keeping the existing shell flows intact.
 - Expanded coverage for CLJD-owned theme behavior and re-verified the migrated runtime with `clojure -M:cljd compile`, `./repro.sh`, and `flutter build ios --simulator --no-codesign`.
+- Removed the remaining CLJD dynamic-member compiler warnings by tightening type hints in the authored runtime modules and simplifying redundant Dart adapter casts exposed by the cleaner generated API surface.
+- Re-verified the final rewrite state with warning-free `clojure -M:cljd compile`, green `./repro.sh`, `flutter build ios --simulator --no-codesign`, and `flutter build web`.
+- Created the `cljd-shell-composition` OpenSpec change to track the remaining UI-ownership migration instead of leaving screen work implicit.
+- Moved the active app root and bottom-navigation shell composition into a new CLJD-authored `src/breakdex/ui/shell.cljd` module while keeping persistence and current seam widgets stable.
+- Added narrow public Dart wrappers only where CLJD needed them, then re-verified compile, tests, simulator build, and web export on the new CLJD-owned shell path.
+- Ported Arsenal, Drill, Flow, and Stats into a new CLJD-authored `src/breakdex/ui/screens.cljd` module and switched the shell to those screens.
+- Removed the now-superseded handwritten Dart implementations for the primary tab screens, leaving Settings and move detail/editor flows as the remaining explicit Dart UI seams.
+- Re-verified the CLJD-owned screen slice with `./repro.sh`, `flutter build ios --simulator --no-codesign`, and `flutter build web`.
+- Split the remaining reusable Flutter widgets into `lib/breakdex/ui.dart` and reduced `lib/breakdex/app.dart` back to bootstrap-only seam code.
+- Ported Settings plus the move detail/editor route and sheet composition into `src/breakdex/ui/settings.cljd` and `src/breakdex/ui/detail.cljd`, then retargeted the CLJD shell/screens to those modules.
+- Reassessed the remaining Dart seams: `store.dart`, `persistence.dart`, and `ui.dart` stay justified for now as Flutter/package adapter boundaries while authored product composition lives under `src/`.
+- Expanded widget coverage with an Arsenal add-flow test alongside the existing detail/settings tests and re-verified with `./repro.sh`, `flutter build ios --simulator --no-codesign`, and `flutter build web`.
