@@ -1,0 +1,161 @@
+appId: com.example.cljdClojuredart
+name: Moves Maintenance Flow
+
+# Task 1.2 of post-migration-work: drive the move lifecycle on the CLJD-owned
+# runtime — add via Arsenal, edit via the move sheet, delete with confirmation —
+# and assert the list reflects each change.
+#
+# Why fixture + clearState: the breakdexFixture argument overwrites AND
+# re-persists its state on every launch (app.dart _applyAutomationFixture), so
+# each launch restarts from the same three fixture moves and the final leg
+# restores that deterministic state for parity screenshots.
+#
+# Why ids over text: the settings flow documented that merged multi-line labels
+# break Maestro's anchored text matching; every control this flow drives has a
+# stable Semantics identifier (add-move-button, search-moves-field,
+# move-*-field, save-*-move, edit/delete-move-button) — same pattern as
+# settings-back and move-row-*.
+#
+# Why the search field: visibleMoves sorts by name, so a freshly added move can
+# sit below the fold; typing its name yields exactly one row (deterministic tap
+# target) and the "No moves match the current search." empty state is the
+# positive proof that deletion removed the move.
+#
+# Why ".*Lunar Swipe.*" over "Lunar Swipe": a move row's Semantics node merges
+# name + category + level + notes into one multi-line label, so exact text
+# matching misses it (same merged-label trap the settings flow documented);
+# partial regex matches the row, and the added move's id is dynamic so the
+# row cannot be targeted by id. The empty state merges its title + subtitle
+# the same way, hence ".*No moves match the current search.*".
+#
+# Why "^Delete$": the confirmation button label is "Delete"; anchoring the
+# regex keeps it from also matching the dialog title "Delete move?".
+
+---
+- launchApp:
+    clearState: true
+    arguments:
+      breakdexFixture: review
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+
+# ── Add via Arsenal ─────────────────────────────────────────────────
+- tapOn:
+    id: "add-move-button"
+- extendedWaitUntil:
+    visible:
+      id: "move-name-field"
+    timeout: 5000
+- tapOn:
+    id: "move-name-field"
+- inputText: "Lunar Swipe"
+- tapOn:
+    id: "move-category-field"
+- inputText: "Toprock"
+- tapOn:
+    id: "move-notes-field"
+- inputText: "Step off the heel and ride the rebound."
+- tapOn:
+    id: "save-new-move"
+- extendedWaitUntil:
+    notVisible:
+      id: "save-new-move"
+    timeout: 5000
+
+# Narrow the Arsenal to exactly the new move, then assert it in the list.
+- tapOn:
+    id: "search-moves-field"
+- inputText: "Lunar"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: ".*Lunar Swipe.*"
+    direction: DOWN
+    timeout: 5000
+- assertVisible: ".*Lunar Swipe.*"
+- takeScreenshot: .maestro-artifacts/moves/01-added
+
+# ── Edit via the move sheet ─────────────────────────────────────────
+- tapOn:
+    text: ".*Lunar Swipe.*"
+- extendedWaitUntil:
+    visible:
+      id: "edit-move-button"
+    timeout: 5000
+- tapOn:
+    id: "edit-move-button"
+- extendedWaitUntil:
+    visible:
+      id: "move-name-field"
+    timeout: 5000
+- tapOn:
+    id: "move-name-field"
+- eraseText
+- inputText: "Lunar Slide"
+- tapOn:
+    id: "save-move-changes"
+- extendedWaitUntil:
+    notVisible:
+      id: "save-move-changes"
+    timeout: 5000
+- assertVisible: "Lunar Slide"
+- takeScreenshot: .maestro-artifacts/moves/02-edited
+
+# Back to Arsenal via the AppBar leading (Maestro's `back` is a no-op on this
+# iOS setup; point taps match the parity flow's settings-back convention).
+- tapOn:
+    point: "7%,11%"
+- extendedWaitUntil:
+    visible:
+      id: "add-move-button"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: ".*Lunar Slide.*"
+    direction: DOWN
+    timeout: 5000
+- assertVisible: ".*Lunar Slide.*"
+- takeScreenshot: .maestro-artifacts/moves/03-edited-in-list
+
+# Re-enter the move detail for deletion.
+- tapOn:
+    text: ".*Lunar Slide.*"
+- extendedWaitUntil:
+    visible:
+      id: "delete-move-button"
+    timeout: 5000
+
+# ── Delete with confirmation ────────────────────────────────────────
+- tapOn:
+    id: "delete-move-button"
+- extendedWaitUntil:
+    visible: "Delete move?"
+    timeout: 5000
+- tapOn:
+    text: "^Delete$"
+- extendedWaitUntil:
+    notVisible:
+      text: "^Delete$"
+    timeout: 5000
+
+# The search query still says "Lunar": the empty state proves the list no
+# longer shows the move.
+- assertVisible: ".*No moves match the current search.*"
+- takeScreenshot: .maestro-artifacts/moves/04-deleted
+
+# ── Restore the deterministic fixture ───────────────────────────────
+- launchApp:
+    clearState: true
+    arguments:
+      breakdexFixture: review
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: ".*Fixture Swipe.*"
+    direction: DOWN
+    timeout: 5000
+- assertVisible: ".*Fixture Swipe.*"
+- takeScreenshot: .maestro-artifacts/moves/05-fixture-restored

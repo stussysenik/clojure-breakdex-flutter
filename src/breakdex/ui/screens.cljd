@@ -108,16 +108,20 @@
                     (fn [value]
                       (.-value! segment-index value)))
                   (m/SizedBox .height theme/BreakdexSpacing.md)
-                  (m/TextField
-                    .key (m/Key "search-moves-field")
+                  (m/Semantics
+                    .identifier "search-moves-field"
+                    .container true
+                    .child
+                    (m/TextField
+                      .key (m/Key "search-moves-field")
                      .onChanged (fn [value]
                                  (.setQueryValue current-store value))
                      .decoration (m/InputDecoration
                                    .prefixIcon (m/Icon m/Icons.search)
-                                   .hintText (if (= segment 0)
-                                               "Search moves, categories, or notes"
-                                               "Search combos...")))
-                  (m/SizedBox .height theme/BreakdexSpacing.md)
+                                     .hintText (if (= segment 0)
+                                                 "Search moves, categories, or notes"
+                                                 "Search combos..."))))
+                   (m/SizedBox .height theme/BreakdexSpacing.md)
                   (m/Wrap
                     .spacing theme/BreakdexSpacing.md
                     .runSpacing theme/BreakdexSpacing.md
@@ -149,19 +153,23 @@
                            "Local combo records are hydrated from move hint sequences and persist with the rest of the runtime state.")
                          .style (.-bodySmall (.-textTheme (m/Theme.of ctx))))
                        (m/SizedBox .height theme/BreakdexSpacing.md)
-                       (if (= segment 0)
-                         (m/FilledButton.icon
-                           .key (m/Key "add-move-button")
-                           .onPressed on-add
-                           .icon (m/Icon m/Icons.add)
-                           .label (m/Text "Add Move"))
-                         (m/FilledButton.icon
-                           .key (m/Key "add-combo-button")
-                           .onPressed (fn []
-                                        (combo-editor/showNewComboEditorSheet ctx current-store)
-                                        nil)
-                           .icon (m/Icon m/Icons.add)
-                           .label (m/Text "Add Combo")))]))
+                        (if (= segment 0)
+                          (m/Semantics
+                            .identifier "add-move-button"
+                            .container true
+                            .child
+                            (m/FilledButton.icon
+                              .key (m/Key "add-move-button")
+                              .onPressed on-add
+                              .icon (m/Icon m/Icons.add)
+                              .label (m/Text "Add Move")))
+                          (m/FilledButton.icon
+                            .key (m/Key "add-combo-button")
+                            .onPressed (fn []
+                                         (combo-editor/showNewComboEditorSheet ctx current-store)
+                                         nil)
+                            .icon (m/Icon m/Icons.add)
+                            .label (m/Text "Add Combo")))]))
                   (m/SizedBox .height theme/BreakdexSpacing.md)]]
     (m/ListView
       .padding (screen-padding)

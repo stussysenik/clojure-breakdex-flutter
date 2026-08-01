@@ -131,6 +131,7 @@
           .actions
           [(m/Semantics
              .identifier "edit-move-button"
+             .container true
              .child
              (m/IconButton
                .tooltip "Edit move"
@@ -140,6 +141,7 @@
                .icon (m/Icon m/Icons.edit_outlined)))
            (m/Semantics
              .identifier "delete-move-button"
+             .container true
              .child
              (m/IconButton
                .tooltip "Delete move"
@@ -324,34 +326,50 @@
              (if is-editing "Edit Move" "New Move")
              .style (.-headlineSmall (.-textTheme (m/Theme.of ctx))))
            (m/SizedBox .height theme/BreakdexSpacing.md)
-           (m/TextFormField
-             .key (m/Key "move-name-field")
-             .initialValue (.-value name-value)
-             .autofocus true
-             .decoration (m/InputDecoration .labelText "Name")
-             .onChanged (fn [value]
-                          (.-value! name-value value)
-                          nil))
+           (m/Semantics
+             .identifier "move-name-field"
+             .container true
+             .child
+             (m/TextFormField
+               .key (m/Key "move-name-field")
+               .initialValue (.-value name-value)
+               .autofocus true
+               .decoration (m/InputDecoration .labelText "Name")
+               .onChanged (fn [value]
+                            (.-value! name-value value)
+                            nil)))
            (m/SizedBox .height theme/BreakdexSpacing.sm)
-           (m/TextFormField
-             .key (m/Key "move-category-field")
-             .initialValue (.-value category-value)
-             .decoration (m/InputDecoration .labelText "Category")
-             .onChanged (fn [value]
-                          (.-value! category-value value)
-                          nil))
+           (m/Semantics
+             .identifier "move-category-field"
+             .container true
+             .child
+             (m/TextFormField
+               .key (m/Key "move-category-field")
+               .initialValue (.-value category-value)
+               .decoration (m/InputDecoration .labelText "Category")
+               .onChanged (fn [value]
+                            (.-value! category-value value)
+                            nil)))
            (m/SizedBox .height theme/BreakdexSpacing.sm)
-           (m/TextFormField
-             .key (m/Key "move-notes-field")
-             .initialValue (.-value notes-value)
-             .maxLines 3
-             .decoration (m/InputDecoration .labelText "Notes")
-             .onChanged (fn [value]
-                          (.-value! notes-value value)
-                          nil))
+           (m/Semantics
+             .identifier "move-notes-field"
+             .container true
+             .child
+             (m/TextFormField
+               .key (m/Key "move-notes-field")
+               .initialValue (.-value notes-value)
+               .maxLines 3
+               .decoration (m/InputDecoration .labelText "Notes")
+               .onChanged (fn [value]
+                            (.-value! notes-value value)
+                            nil)))
            (m/SizedBox .height theme/BreakdexSpacing.md)
-           (m/FilledButton
-             .key (m/Key (if is-editing "save-move-changes" "save-new-move"))
+           (m/Semantics
+             .identifier (if is-editing "save-move-changes" "save-new-move")
+             .container true
+             .child
+             (m/FilledButton
+               .key (m/Key (if is-editing "save-move-changes" "save-new-move"))
              .onPressed
              (fn []
                (if (nil? move)
@@ -366,4 +384,4 @@
                    .notes (.-value notes-value)))
                (.pop (m/Navigator.of ctx))
                nil)
-             .child (m/Text (if is-editing "Save Changes" "Save Move")))])))))
+              .child (m/Text (if is-editing "Save Changes" "Save Move"))))])))))
