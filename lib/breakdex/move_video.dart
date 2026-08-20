@@ -113,11 +113,6 @@ class _MoveVideoPlayerState extends State<MoveVideoPlayer> {
     final colorScheme = Theme.of(context).colorScheme;
     final borderRadius = BorderRadius.circular(20);
     final controller = _controller;
-    final aspectRatio = controller?.value.isInitialized == true
-        ? (controller!.value.aspectRatio > 0
-              ? controller.value.aspectRatio
-              : widget.aspectRatio)
-        : widget.aspectRatio;
 
     return ClipRRect(
       borderRadius: borderRadius,
@@ -127,15 +122,30 @@ class _MoveVideoPlayerState extends State<MoveVideoPlayer> {
           borderRadius: borderRadius,
         ),
         child: AspectRatio(
-          aspectRatio: aspectRatio,
+          // The tile always honors the declared frame ratio (16:9 by default)
+          // and cover-crops the video inside it (sibling video_player_widget
+          // pattern). A portrait source must not stretch the tile to its own
+          // aspect: beyond looking wrong, the Texture would cover the card's
+          // controls and the iOS semantics tree drops the covered nodes.
+          aspectRatio: widget.aspectRatio,
           child: controller?.value.isInitialized == true
               ? AnimatedBuilder(
                   animation: controller!,
                   builder: (context, _) {
+                    final size = controller.value.size;
                     return Stack(
                       fit: StackFit.expand,
                       children: [
-                        VideoPlayer(controller),
+                        ClipRect(
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox(
+                              width: size.width,
+                              height: size.height,
+                              child: VideoPlayer(controller),
+                            ),
+                          ),
+                        ),
                         Positioned.fill(
                           child: Material(
                             color: Colors.transparent,

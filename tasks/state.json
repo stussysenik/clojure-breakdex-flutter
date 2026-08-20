@@ -1,0 +1,42 @@
+{
+  "change": "post-migration-work",
+  "wave": 1,
+  "blocked": false,
+  "blocked_reason": null,
+  "task": "next unticked in openspec/changes/post-migration-work/tasks.md — rendered by status.sh",
+  "gates": {
+    "cljd_compile": "passed 2026-08-01 — warning-free, live analyzer restored (pub cache repair)",
+    "flutter_analyze": "passed 2026-08-01 — no issues",
+    "flutter_test": "passed 2026-08-01 — 21/0 via repro.sh",
+    "repro": "passed 2026-08-01 — smoke harness exit 0",
+    "ios_simulator_build": "passed 2026-04-28 — flutter build ios --simulator --no-codesign",
+    "web_build": "passed 2026-04-28 — flutter build web",
+    "maestro_smoke": "passed 2026-04-28 — shell smoke on the migrated runtime via FlowDeck",
+    "openspec_strict": "passed 2026-08-01 — openspec validate --changes --strict 6/6 exit 0 (shell-bridge + shell-composition archived)",
+    "visual_parity": "NOT PROVEN — the face is judged by the user on the simulator; no visual gate is self-certified"
+  },
+  "next": [
+    "post-migration-work: Maestro flow expansion (persisted settings, move edit/delete, review cycle)",
+    "post-migration-work: seam verdict — persistence adapter stays Dart or tightens into CLJD (DECIDE, user)"
+  ],
+  "parked": {
+    "DECIDE": [
+      "2026-08-01 D3 — persistence seam: Dart adapter or tighter CLJD seam",
+      "2026-08-01 D3 — ui.dart seam: stays or shrinks"
+    ],
+    "REVIEW": [
+      "visual parity of CLJD-owned screens on the simulator (FlowDeck)"
+    ],
+    "SCHOLAR": [],
+    "DEVICE": []
+  },
+  "archived": [
+    "ios-full-version",
+    "local-persistence",
+    "move-maintenance",
+    "appearance-system-alignment",
+    "cljd-shell-bridge",
+    "cljd-runtime-migration",
+    "cljd-shell-composition"
+  ]
+}

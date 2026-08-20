@@ -80,6 +80,9 @@ Likely follow-on changes after this milestone:
 - screen-by-screen CLJD composition for Settings and Arsenal
 - review/drill surface migration
 - persistence adapter migration if the CLJD interop story justifies it
+- full sibling feature port per D8 (docs/manual/DECISIONS.md): sync (Appwrite),
+  review engine, drill surface, web parity — the next milestone after the seam
+  verdicts; two-fold with the factory (D6) proving it can generate the full product
 
 ## Git Discipline
 

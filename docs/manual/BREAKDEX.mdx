@@ -1,0 +1,125 @@
+---
+title: "clojure-breakdex-flutter — The One Document"
+date: 2026-08-01
+status: live single source of truth
+note: the sibling source app at ~/Desktop/breakdex-flutter is the visual contract; this document is the build contract.
+---
+
+# clojure-breakdex-flutter
+
+**A minimal Breakdex product whose authored source is ClojureDart: product logic
+written in a Lisp, compiled to Dart, booted through thin adapter seams on Flutter's
+runtime.**
+
+## 1 · Thesis
+
+Breakdex is a martial-arts training app built on one opinionated atom model:
+**move → combo → set**, with beats/counts as pre-planned metadata on the atoms
+(READINGS: sibling CLAUDE.md). The full product — sync, Appwrite backend, review
+engine — lives in the sibling Flutter repo. This repo keeps only the look and the
+control model, and asks one question the sibling never did:
+
+> If the product logic were authored as data and functions in a Lisp, compiled to
+> Dart, and run on Flutter's widget runtime — does the architecture hold?
+
+The migration answer is **yes, and it is nearly complete**: app state, reducers,
+selectors, snapshot codecs, theme decisions, shell composition, and all screens
+now live in `src/breakdex/*.cljd`; Dart survives only as package/Flutter adapter
+seams (`store.dart`, `persistence.dart`, `ui.dart`). The generated tree under
+`lib/cljd-out/` is build output, never source. The state shape — immutable domain
+maps, pure reducers, a thin notifier store — did not change when the language did.
+The architecture is the load-bearing thing; the authored language is a projection
+of it.
+
+The question now has a full-load branch: the entire sibling surface — sync
+(Appwrite), review engine, drill surface — is the port target (D8, agreed). The
+port is deliberately two-fold: it proves the architecture at full product load,
+and it proves the factory workflow (D6) can generate a complete product,
+valoric-style, not a preservation.
+
+## 2 · Canon (the laws)
+
+1. **Authored source is ClojureDart.** Product logic lives in `src/`; Dart holds
+   only package/Flutter adapter boundaries.
+2. **Generated Dart is an artifact.** `lib/cljd-out/` is never hand-edited source;
+   a change that fights the compiler output is a spec error, fixed in the spec.
+3. **State is immutable and pure.** Domain maps, pure reducers/selectors, thin
+   notifier store; UI is a function of state, never a mutator of it.
+4. **Snapshots are a contract.** Persisted JSON round-trips byte-stably; the
+   legacy `darkMode` shape migrates forward, never breaks.
+5. **The sibling app is the face.** When design work continues, the source app is
+   the contract; tokens and components are derived from it, never invented locally.
+6. **CLJD-first means logic-first.** Widgets with no product logic may stay Dart
+   seams; a decision about where a seam sits is a decision, not a drift.
+7. **Every claim is traced.** Line → task → requirement → proposal → decision →
+   reading → source (FACTORY.md, the trace).
+
+## 3 · Evidence
+
+- The migration is measured, not felt: `clojure -M:cljd compile` warning-free,
+  `flutter analyze` clean, `flutter test` green, `flutter build ios --simulator
+  --no-codesign` and `flutter build web` both export, Maestro smoke passes on the
+  migrated runtime (SESSION.md, 2026-04-25 → 04-28).
+- The seam set is explicit and small: `lib/breakdex/store.dart`,
+  `lib/breakdex/persistence.dart`, `lib/breakdex/ui.dart` — every other Dart
+  product file was deleted or thinned (SESSION.md).
+- The state shape survived the language change verbatim: immutable maps, pure
+  reducers — the same shape the sibling's `Machine<S,E>` encodes in sealed Dart
+  classes (READINGS: sibling CLAUDE.md, state architecture).
+- Honest gaps: CLJD interop still costs Dart wrappers at package boundaries;
+  device-runtime behavior and visual parity are user-verified, never
+  self-certified; no unattended loop exists in this repo.
+
+## 4 · Decisions (current, honest)
+
+| # | Decision | Status |
+| --- | --- | --- |
+| D1 | CLJD-first rewrite: authored source in ClojureDart under `src/` | **agreed** (user, 2026-04-25 baseline) |
+| D2 | Generated `lib/cljd-out/` is build output, never hand-edited | **agreed** (user) |
+| D3 | Dart seams `store.dart` / `persistence.dart` / `ui.dart` stay as adapter boundaries | agreed (2026-04-28 reassessment) |
+| D4 | Persistence stays `shared_preferences` snapshot JSON with `darkMode` migration | agreed |
+| D5 | Design system inherited from the sibling app (Inter, palette, spacing) | agreed |
+| D6 | Factory workflow (roles, state.json, gates) ported from valoric/breakdex | **agreed** (user, 2026-08-01) |
+| D7 | Post-migration product scope: minimal preservation, not sibling feature port | **agreed** (user, 2026-08-01) |
+| D7 | Post-migration scope was: minimal preservation, not sibling feature port | superseded by D8 (user, 2026-08-01) |
+| D8 | Full sibling port is the direction — sync (Appwrite), review engine, drill surface, web parity — all CLJD-authored; two-fold with D6 | **agreed** (user, 2026-08-01) |
+
+## 5 · Roadmap
+
+**Now (2026-08-01):** migration complete — all screens and the shell are CLJD-owned.
+The open change is `post-migration-work`: Maestro flow expansion (persisted
+settings, move edit/delete, review cycle) and the two seam verdicts (persistence
+adapter seam, widget surface seam). The next unticked task is named by
+`tasks/state.json` and rendered by `./status.sh` — the board wins over this
+document.
+
+**After closure (D8, agreed):** full sibling port, authored CLJD-first. It is a
+two-fold exercise: it proves the architecture at full product load, and it proves
+the factory (D6) can generate a complete product, valoric-style. Order of phases:
+seam verdicts (D3) → drill/review surface → sync (Appwrite) → web parity.
+
+**Never (non-goals):** new state-management libraries (state shape is canon-locked);
+router changes while the migration is live.
+
+## 6 · Open gates (sittings)
+
+- `DECIDE` — D3 seam verdicts: does persistence stay a Dart adapter or move
+  behind a tighter CLJD seam? Does `ui.dart` stay or shrink? (D6-related)
+- `DECIDE` — post-migration product scope: **closed by D8** (full port agreed
+  2026-08-01); open sub-decision is phase ordering, owned by the port spec.
+- `DEVICE` / `REVIEW` — visual parity of the CLJD-owned screens on the simulator;
+  the user's eyes, per the no-self-certification law.
+
+## 7 · Build laws (working agreement)
+
+- **Surgical minimalism.** Every line justified or absent; no scaffolding,
+  placeholders, or temporary code; the fewest correct lines that fully solve the
+  exact ask.
+- **The diff is the proof.** One commit per completed unit (gate passed, task
+  closed, bug fixed); the diff must be reviewable by a model that never saw the
+  session.
+- **Specs are prompts with acceptance gates.** A tasks.md box ticks only when its
+  gate printed exit 0. A claim of completion without the run is a defect.
+- **The gate prints what it did not prove.** Green means exactly the listed
+  layers; device runtime and the face stay owner-verified (FlowDeck is the user's
+  instrument).

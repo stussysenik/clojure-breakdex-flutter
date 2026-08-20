@@ -1,0 +1,111 @@
+appId: com.example.cljdClojuredart
+name: Review Cycle Flow
+
+# Task 1.3 of post-migration-work: drive the local review state machine on the
+# CLJD-owned runtime — launcher -> start drill -> rate -> advance to the next
+# due move -> empty state — and assert each transition dispatched and rendered.
+#
+# Q1 answer: the sibling's review engine is not needed for a flow. The drill
+# surface IS the local review state machine (current-review-move +
+# rate-current-move + review-session in src/breakdex/domain/core.cljd); the Flow
+# tab is a WIP render-only surface with no dispatches, so the drill surface
+# carries the transition proof.
+#
+# Why the fixture: breakdexFixture: review overwrites AND re-persists its state
+# on every launch (app.dart _applyAutomationFixture), so each launch restarts
+# from the same three fixture moves and the final leg restores that deterministic
+# state. Due set: Fixture Swipe (focus 3) sorts before Fixture Windmill (focus
+# 2); Fixture Freeze (mastery, focus 0) is never due.
+#
+# Why ids over text: the rating labels ("Easy", "Good") collide with the
+# SessionChip labels in the same screen, so text taps are ambiguous; every
+# control this flow drives has a stable Semantics identifier (start-drill-session,
+# rating-*-button) — same pattern as the moves/settings flows.
+#
+# Why "Easy" twice: rating Fixture Swipe Easy promotes it to mastery (focus 0,
+# leaves the due set) and the active card advances to Fixture Windmill — the
+# positive proof the dispatch recomputed the queue; rating Windmill Easy empties
+# the due set and the whole drill body swaps to the "All caught up." empty state.
+#
+# Why scroll legs: the active card (pill, name, notes, focus score, accuracy,
+# full-width video) pushes the rating buttons below the fold; after a rating the
+# card swaps in place, so the flow scrolls back up to read the new current move
+# name, then down to the buttons again.
+#
+# Why "^Start Drill$" not used: the button has an id; the empty state merges its
+# title + subtitle into one node, hence ".*All caught up.*".
+
+---
+- launchApp:
+    clearState: true
+    arguments:
+      breakdexFixture: review
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+
+# ── Launcher: the next due move is queued, session not started ─────
+- tapOn:
+    point: "30%,95%"
+- extendedWaitUntil:
+    visible:
+      id: "start-drill-session"
+    timeout: 5000
+- assertVisible: ".*Fixture Swipe.*"
+- takeScreenshot: .maestro-artifacts/review/01-launcher
+
+# ── Start: launcher swaps to the rating surface ────────────────────
+- tapOn:
+    id: "start-drill-session"
+- extendedWaitUntil:
+    visible: ".*Fixture Swipe.*"
+    timeout: 5000
+- takeScreenshot: .maestro-artifacts/review/02-active-swipe
+
+# ── Rate Swipe Easy: promoted to mastery, queue advances ───────────
+- scrollUntilVisible:
+    element:
+      id: "rating-easy-button"
+    direction: DOWN
+    timeout: 5000
+- tapOn:
+    id: "rating-easy-button"
+- scrollUntilVisible:
+    element:
+      text: ".*Fixture Windmill.*"
+    direction: UP
+    timeout: 5000
+- extendedWaitUntil:
+    visible: ".*Fixture Windmill.*"
+    timeout: 5000
+- takeScreenshot: .maestro-artifacts/review/03-active-windmill
+
+# ── Rate Windmill Easy: due set empties, drill body swaps ──────────
+- scrollUntilVisible:
+    element:
+      id: "rating-easy-button"
+    direction: DOWN
+    timeout: 5000
+- tapOn:
+    id: "rating-easy-button"
+- extendedWaitUntil:
+    visible: ".*All caught up.*"
+    timeout: 5000
+- takeScreenshot: .maestro-artifacts/review/04-caught-up
+
+# ── Restore the deterministic fixture ──────────────────────────────
+- launchApp:
+    clearState: true
+    arguments:
+      breakdexFixture: review
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+- tapOn:
+    point: "30%,95%"
+- extendedWaitUntil:
+    visible:
+      id: "start-drill-session"
+    timeout: 5000
+- assertVisible: ".*Fixture Swipe.*"
+- takeScreenshot: .maestro-artifacts/review/05-fixture-restored

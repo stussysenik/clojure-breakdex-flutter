@@ -53,3 +53,4 @@
 - Ported Settings plus the move detail/editor route and sheet composition into `src/breakdex/ui/settings.cljd` and `src/breakdex/ui/detail.cljd`, then retargeted the CLJD shell/screens to those modules.
 - Reassessed the remaining Dart seams: `store.dart`, `persistence.dart`, and `ui.dart` stay justified for now as Flutter/package adapter boundaries while authored product composition lives under `src/`.
 - Expanded widget coverage with an Arsenal add-flow test alongside the existing detail/settings tests and re-verified with `./repro.sh`, `flutter build ios --simulator --no-codesign`, and `flutter build web`.
+- Installed the valoric/breakdex factory workflow: CLAUDE.md law, docs/manual/FACTORY.md mechanism, BREAKDEX.mdx one document, DECISIONS/READINGS/session.log records, tasks/state.json + dispatcher/timeline scripts, status.sh + verify.sh instruments, and the post-migration-work OpenSpec change.

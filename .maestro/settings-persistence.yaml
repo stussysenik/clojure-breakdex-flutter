@@ -1,0 +1,65 @@
+appId: com.example.cljdClojuredart
+name: Settings Persistence Round-Trip
+
+# Task 1.1 of post-migration-work: prove a persisted appearance control
+# survives re-hydration.
+#
+# Why not the fixture: the breakdexFixture argument overwrites AND re-persists
+# defaults on every launch (app.dart _applyAutomationFixture), which would
+# clobber the toggled value between legs. This flow drives the real persisted
+# store: clearState seeds it, the toggle mutates it, the relaunch reloads it.
+#
+# Why the gear by point: the settings-gear accessibility identifier sits on a
+# merged header element spanning the whole page header (title + subtitle +
+# gear), so id-based taps land on the title, not the button. A point tap at
+# the gear's position (top-right, 92%/13% of the screen) is the deterministic
+# driver; percentages match the existing parity flow style.
+#
+# Why ids over text on Settings: the page header and section headers render
+# merged multi-line labels ("Settings\nStandardized controls..."), so
+# Maestro's anchored text matching misses them. settings-back is a stable id.
+
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+- tapOn:
+    point: "92%,13%"
+- extendedWaitUntil:
+    visible:
+      id: "settings-back"
+    timeout: 5000
+
+# Baseline: clean seed state means Inter is the selected default chip.
+- assertVisible:
+    text: "Inter"
+    selected: true
+
+# Toggle the persisted appearance control.
+- tapOn:
+    text: "Outfit"
+- assertVisible:
+    text: "Outfit"
+    selected: true
+- takeScreenshot: .maestro-artifacts/settings/01-toggled
+
+# Re-hydrate: stop and relaunch without clearing state; persisted snapshot reloads.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Add Move"
+    timeout: 20000
+- tapOn:
+    point: "92%,13%"
+- extendedWaitUntil:
+    visible:
+      id: "settings-back"
+    timeout: 5000
+
+# The toggle must have held across the relaunch.
+- assertVisible:
+    text: "Outfit"
+    selected: true
+- takeScreenshot: .maestro-artifacts/settings/02-rehydrated

@@ -49,3 +49,7 @@ app.*.map.json
 .clojuredart/
 lib/cljd-out/
 test/cljd-out/
+
+# Maestro + FlowDeck session artifacts
+.maestro-artifacts/
+.flowdeck/

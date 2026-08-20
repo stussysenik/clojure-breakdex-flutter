@@ -23,6 +23,13 @@
              (settings/open-settings ctx)
              nil)))
 
+(defn rating-button-id [rating]
+  (condp = rating
+    d/ReviewRating.again "rating-again-button"
+    d/ReviewRating.hard "rating-hard-button"
+    d/ReviewRating.good "rating-good-button"
+    "rating-easy-button"))
+
 (defn segmented-choice [ctx key label selected on-tap]
   (let [color-scheme (.-colorScheme (m/Theme.of ctx))]
     (m/Expanded
@@ -292,21 +299,29 @@
                     (m/SizedBox .height theme/BreakdexSpacing.md)
                     (ui/LabeledValue
                       .label "Focus score"
-                      .value (str (.-focusScore ^d/MoveEntry current)))
-                    (m/SizedBox .height theme/BreakdexSpacing.lg)
-                    (m/FilledButton
-                      .key (m/Key "start-drill-session")
-                      .onPressed (fn []
-                                   (.-value! session-started true)
-                                   nil)
-                      .child (m/Text "Start Drill"))]))))])
+                      .value (str (.-focusScore ^d/MoveEntry current)))]))))
+         (m/SizedBox .height theme/BreakdexSpacing.lg)
+         (m/Semantics
+           .identifier "start-drill-session"
+           .container true
+           .child
+           (m/FilledButton
+             .key (m/Key "start-drill-session")
+             .onPressed (fn []
+                          (.-value! session-started true)
+                          nil)
+             .child (m/Text "Start Drill")))])
         (let [semantic (theme/BreakdexSemanticTheme.of ctx)]
-          (m/ListView
-            .padding (screen-padding)
+          (m/Column
             .children
-            [(ui/PageHeader
-               .title "Drill"
-               .subtitle "Rate the next due move and keep the loop moving."
+            [(m/Expanded
+               .child
+               (m/ListView
+                 .padding (screen-padding)
+                 .children
+                 [(ui/PageHeader
+                   .title "Drill"
+                   .subtitle "Rate the next due move and keep the loop moving."
                .action (settings-action ctx))
              (m/SizedBox .height theme/BreakdexSpacing.lg)
              (m/Row
@@ -355,10 +370,16 @@
                       (m/SizedBox .height theme/BreakdexSpacing.sm)
                       (ui/LabeledValue
                         .label "Accuracy"
-                        .value (str (.-accuracy session) "%"))]))))
-             (m/SizedBox .height theme/BreakdexSpacing.lg)
-             (m/Wrap
-               .spacing theme/BreakdexSpacing.sm
+                         .value (str (.-accuracy session) "%"))]))))]))
+              (m/Padding
+                .padding (m/EdgeInsets.fromLTRB
+                           theme/BreakdexSpacing.screenEdge
+                           theme/BreakdexSpacing.sm
+                           theme/BreakdexSpacing.screenEdge
+                           (+ theme/BreakdexSpacing.lg m/kBottomNavigationBarHeight))
+                .child
+                (m/Wrap
+                  .spacing theme/BreakdexSpacing.sm
                .runSpacing theme/BreakdexSpacing.sm
                .children
                (mapv
@@ -366,14 +387,18 @@
                    (m/SizedBox
                      .width 160.0
                      .child
-                     (m/FilledButton
-                       .style (m/FilledButton.styleFrom
-                                .backgroundColor (.colorForRating semantic rating)
-                                .foregroundColor m/Colors.white)
-                       .onPressed (fn []
-                                    (.rateMove current-store rating))
-                       .child (m/Text (d/ratingLabel rating)))))
-                 d/ReviewRating.values))]))))))
+                     (m/Semantics
+                       .identifier (rating-button-id rating)
+                       .container true
+                       .child
+                       (m/FilledButton
+                         .style (m/FilledButton.styleFrom
+                                  .backgroundColor (.colorForRating semantic rating)
+                                  .foregroundColor m/Colors.white)
+                         .onPressed (fn []
+                                      (.rateMove current-store rating))
+                         .child (m/Text (d/ratingLabel rating))))))
+                 d/ReviewRating.values)))]))))))
 
 (defn flow-screen []
   (f/widget

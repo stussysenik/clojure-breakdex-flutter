@@ -137,4 +137,14 @@ Notes:
 ## Working Contract
 
 - permanent milestone contract: [CLJD_MILESTONE.md](/Users/s3nik/Desktop/clojure-breakdex-flutter/CLJD_MILESTONE.md:1)
-- active migration plan: [openspec/changes/cljd-shell-composition/tasks.md](/Users/s3nik/Desktop/clojure-breakdex-flutter/openspec/changes/cljd-shell-composition/tasks.md:1)
+- active migration plan: [openspec/changes/post-migration-work/tasks.md](/Users/s3nik/Desktop/clojure-breakdex-flutter/openspec/changes/post-migration-work/tasks.md:1)
+
+## Factory
+
+The valoric/breakdex factory workflow is installed in this repo:
+
+- `CLAUDE.md` is the law; `docs/manual/FACTORY.md` is the mechanism
+- `docs/manual/BREAKDEX.mdx` is the one document (thesis, canon, decisions, roadmap, open gates)
+- `docs/manual/DECISIONS.md` · `docs/manual/READINGS.md` · `docs/manual/session.log` are the records
+- `tasks/state.json` + `tasks/dispatcher.sh` + `tasks/timeline.sh` are the board scripts
+- `./status.sh` is the derived board; `./verify.sh [--quick]` is the cumulative gate
